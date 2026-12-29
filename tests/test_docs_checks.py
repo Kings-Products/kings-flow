@@ -14,7 +14,7 @@ from docs.checks import (
 from docs.wiki import Anchor, Page
 
 from support import TreeCase
-from yaml2flow import Labels
+from yaml2flow import _reader
 
 PAGE = Page("Evals", "Evals", "Features", "features/evals.md")
 SOURCE = "# Evals\n\n## The rules\n\nEach case holds a prompt and its graders.\n"
@@ -51,7 +51,7 @@ TABLES = {
     "Head line": ("text", "icon", "tone", "title", "legend"),
     "Tags": ("text", "legend", "title", "expands", "sample"),
     "Kinds": ("label", "icon", "large", "word"),
-    "Labels": tuple(Labels.__slots__),
+    "Labels": _reader._LABEL_KEYS,
 }
 
 

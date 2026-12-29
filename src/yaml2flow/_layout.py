@@ -72,6 +72,7 @@ class Terminal:
     uncertain: bool
     details: tuple[Detail, ...]
     note: str
+    name_note: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,7 +91,13 @@ class Layout:
     """The titles in column order, for who does not see the drawing."""
 
 
-def build_layout(flow: Flow, min_width: int, max_width: int, single_width: int) -> Layout:
+def build_layout(
+    flow: Flow,
+    min_width: int,
+    max_width: int,
+    single_width: int,
+    legend_order: Sequence[str] = (),
+) -> Layout:
     """Lay a flow out.
 
     An edge or port that names no card is ignored, and so is, for the columns, an edge that closes
@@ -120,7 +127,16 @@ def build_layout(flow: Flow, min_width: int, max_width: int, single_width: int) 
         if e.target == node.card.key
     )
     terminals = [
-        Terminal(numbers[p.card], p.side, p.name, p.kind, p.uncertain, p.details, p.note)
+        Terminal(
+            numbers[p.card],
+            p.side,
+            p.name,
+            p.kind,
+            p.uncertain,
+            p.details,
+            p.note,
+            p.name_note or (flow.labels.uncertain if p.uncertain else ""),
+        )
         for p in flow.ports
         if p.card in numbers
     ]
@@ -131,7 +147,7 @@ def build_layout(flow: Flow, min_width: int, max_width: int, single_width: int) 
         entries=tuple(t for t in terminals if t.side is PortSide.IN),
         exits=tuple(t for t in terminals if t.side is PortSide.OUT),
         width=_width(cards, min_width, max_width, single_width),
-        legend=_legend(flow, lines, terminals),
+        legend=_ordered(_legend(flow, lines, terminals), legend_order),
         order=", ".join(node.card.title for column in columns for node in column),
     )
 
@@ -153,6 +169,7 @@ def _edges(edges: Sequence[Edge], numbers: dict[str, int]) -> list[Edge]:
             line=min(held.line, edge.line, key=_STRENGTH.index),
             uncertain=held.uncertain and edge.uncertain,
             note=" ".join(dict.fromkeys(n for n in (held.note, edge.note) if n)),
+            aside=tuple(dict.fromkeys((*held.aside, *edge.aside))),
         )
     return list(found.values())
 
@@ -284,15 +301,25 @@ def _links(
         label = fill(labels.from_outside if entering else labels.out, kind=port.kind.label)
         note = (Part(f"({port.note})"),) if port.note else ()
         rows = receives if entering else passes
+        if port.fact:
+            rows.append(port.fact)
+            continue
         parts = (Part(port.name, icon=port.kind.icon), *note)
         rows.append(Detail(label, parts, mark(port.uncertain)))
         rows += port.details
     return tuple(first), tuple(receives), tuple(passes)
 
 
+def _ordered(legend: tuple[LegendItem, ...], order: Sequence[str]) -> tuple[LegendItem, ...]:
+    """The entries `order` names, sorted among the places they hold."""
+    rank = {label: at for at, label in enumerate(order)}
+    named = iter(sorted((i for i in legend if i.label in rank), key=lambda i: rank[i.label]))
+    return tuple(next(named) if item.label in rank else item for item in legend)
+
+
 def _marker(edge: Edge, note_only: str) -> Kind | None:
     if not edge.values:
-        return Kind("note", note_only, "note") if edge.note else None
+        return Kind("note", note_only, "note") if edge.note or edge.aside else None
     return next((v.kind for v in edge.values if v.kind.large), edge.values[0].kind)
 
 

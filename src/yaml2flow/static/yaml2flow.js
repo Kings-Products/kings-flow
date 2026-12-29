@@ -88,11 +88,12 @@
     const data = state.get(graph);
     const column = (number) => Number(graph.querySelector(`.yf-card[data-card="${number}"]`).dataset.col);
     const edges = edgesOf(root).map((template, at) => ({ ...template.dataset, at, a: column(template.dataset.from), b: column(template.dataset.to) }));
+    const atTarget = root.dataset.turn === 'target';
     /* edges that skip a column run above the cards; two share a lane when their columns do not
        overlap, unless each is to have its own */
     const own = root.dataset.lanes === 'own';
     const lanes = [];
-    edges.filter((e) => e.b - e.a > 1).sort((x, y) => (x.b - x.a) - (y.b - y.a) || x.a - y.a).forEach((e) => {
+    edges.filter((e) => e.b - e.a > 1).sort((x, y) => (x.b - x.a) - (y.b - y.a)).forEach((e) => {
       let at = own ? -1 : lanes.findIndex((taken) => taken.every((o) => e.b <= o.a || e.a >= o.b));
       if (at < 0) at = lanes.push([]) - 1;
       lanes[at].push(e);
@@ -120,17 +121,48 @@
       svg.appendChild(el);
       return el;
     };
-    /* how many lines go up or down in each gap between columns, so that they all fit in it */
-    const crowd = [];
+    const ports = [...graph.querySelectorAll('.yf-port')];
+    const last = Math.max(...Object.values(cards).map((c) => c.col));
+    const skips = (port) => cards[port.dataset.card].col !== (port.dataset.side === 'out' ? last : 0);
+    /* the gap, or with `atTarget` the side of a column, where a line goes up or down */
+    const leaving = (card) => (atTarget ? `out${card.col}` : card.col);
+    const arriving = (card) => (atTarget ? `in${card.col}` : card.col - 1);
+    /* how many lines go up or down in each, so that they all fit in it */
+    const crowd = {};
+    const count = (key) => { crowd[key] = (crowd[key] || 0) + 1; };
+    edges.filter((e) => e.lane !== undefined).forEach((e) => { count(leaving(cards[e.from])); count(arriving(cards[e.to])); });
+    /* lines of ports go down from their card and those of edges come from above it, so they only
+       meet in a gap where an edge reaches below where a port starts: elsewhere they count apart */
+    const reach = {}, start = {};
     edges.filter((e) => e.lane !== undefined).forEach((e) => {
-      crowd[e.a] = (crowd[e.a] || 0) + 1;
-      crowd[e.b - 1] = (crowd[e.b - 1] || 0) + 1;
+      [[leaving(cards[e.from]), cards[e.from].y], [arriving(cards[e.to]), cards[e.to].y]].forEach(([key, y]) => {
+        reach[key] = Math.max(y, reach[key] || 0);
+      });
     });
-    const used = [];
-    /* the offset, from the left side of a gap, of its next line */
-    const slot = (at) => {
-      used[at] = (used[at] || 0) + 1;
-      return 6 + used[at] * Math.min(8, (gap - 12) / crowd[at]);
+    ports.filter(skips).forEach((port) => {
+      const card = cards[port.dataset.card];
+      const key = port.dataset.side === 'out' ? leaving(card) : arriving(card);
+      start[key] = Math.min(card.y2, start[key] ?? Infinity);
+    });
+    const meet = (key) => atTarget || !(key in reach) || reach[key] > start[key];
+    const apart = (key, out) => `${out ? 'out' : 'in'}-port${key}`;
+    /* what enters is counted from the right of a gap and the rest from the left, so one more
+       place keeps the two from meeting */
+    const fromLeft = new Set(Object.keys(crowd));
+    const entering = new Set();
+    ports.filter(skips).forEach((port) => {
+      const card = cards[port.dataset.card];
+      const out = port.dataset.side === 'out';
+      const key = out ? leaving(card) : arriving(card);
+      count(meet(key) ? key : apart(key, out));
+      (out ? fromLeft : entering).add(String(key));
+    });
+    if (!atTarget) entering.forEach((key) => { if (fromLeft.has(key) && meet(key)) count(key); });
+    const used = {};
+    /* the offset, from its side of a gap, of its next line */
+    const slot = (key, side = key) => {
+      used[side] = (used[side] || 0) + 1;
+      return 6 + used[side] * Math.min(8, (gap - 12) / crowd[key]);
     };
     const placed = [];
     edges.forEach((edge) => {
@@ -139,8 +171,9 @@
       if (edge.lane === undefined) d = curve(from.r, from.y, to.l, to.y);
       else {
         const lane = top - size('--yf-lane-first') - edge.lane * size('--yf-lane');
-        d = detour({ x: from.r, y: from.y }, { x: to.l, y: to.y },
-          from.r + slot(edge.a), to.l - gap + slot(edge.b - 1), lane);
+        const first = from.r + slot(leaving(from));
+        const second = atTarget ? to.l - slot(arriving(to)) : to.l - gap + slot(arriving(to));
+        d = detour({ x: from.r, y: from.y }, { x: to.l, y: to.y }, first, second, lane);
       }
       const path = add('path', { d, class: `yf-${edge.line}${edge.uncertain !== undefined && !edge.icon ? ' yf-is-uncertain' : ''}`, 'data-from': edge.from, 'data-to': edge.to });
       add('circle', { cx: from.r, cy: from.y, r: 3 });
@@ -165,19 +198,9 @@
     });
 
     /* ports: a curve from the first or last column, else a lane below the cards */
-    const ports = [...graph.querySelectorAll('.yf-port')];
-    const columns = Object.values(cards).map((c) => c.col);
-    const last = Math.max(...columns);
     const lowest = Math.max(0, ...[...graph.querySelectorAll('.yf-card, .yf-port')].map((el) => rectOf(el).b));
     const bottom = lowest + size('--yf-port-lane');
-    const taken = {};
-    const next = (key) => { taken[key] = (taken[key] || 0) + 1; return taken[key]; };
     let below = 0;
-    const skips = (port) => cards[port.dataset.card].col !== (port.dataset.side === 'out' ? last : 0);
-    const gapKey = (port) => (port.dataset.side === 'out' ? `out${cards[port.dataset.card].r}` : `in${cards[port.dataset.card].l}`);
-    /* as with edges, the lines of ports that share a gap are squeezed until they all fit in it */
-    const sharing = {};
-    ports.filter(skips).forEach((port) => { sharing[gapKey(port)] = (sharing[gapKey(port)] || 0) + 1; });
     const away = Math.min(6, (gap - 12) / ports.filter(skips).length);
     ports.forEach((port) => {
       const card = cards[port.dataset.card];
@@ -192,15 +215,19 @@
         below += 1;
         const start = out ? { x: card.r, y: card.y2 } : { x: at.r, y };
         const end = out ? { x: at.l, y } : { x: card.l, y: card.y2 };
-        const key = gapKey(port);
-        const beside = 6 + next(key) * Math.min(8, (gap - 12) / sharing[key]);
+        /* what enters has its own count: its place is measured from the right */
+        const key = out ? leaving(card) : arriving(card);
+        const counted = meet(key) ? key : apart(key, out);
+        const beside = slot(counted, atTarget || out ? counted : `enter${counted}`);
         const first = out ? card.r + beside : at.r + 10 + below * away;
         const second = out ? at.l - 10 - below * away : card.l - beside;
         d = detour(start, end, first, second, lane);
       }
       add('path', { d, class: 'yf-port-line', 'data-from': out ? port.dataset.card : 'port', 'data-to': out ? 'port' : port.dataset.card });
     });
-    const height = graph.scrollHeight;
+    /* not the scroll height: the lines, not sized yet, are 150 high and would hide a missing
+       lane in a short graph */
+    const height = graph.offsetHeight;
     const needed = below ? bottom + below * size('--yf-port-lane') + 8 : height;
     if (needed > height) graph.style.paddingBottom = `${(parseFloat(style.paddingBottom) || 0) + needed - height}px`;
     svg.setAttribute('width', graph.scrollWidth);
@@ -348,6 +375,33 @@
     observer.observe(graph);
     observer.observe(view);
     document.fonts.ready.then(() => draw(graph));
+  });
+
+  /* one column of cards has no lines: paper that keeps the drawing needs them drawn before */
+  const kept = [...document.querySelectorAll('.yf[data-print]')]
+    .filter((root) => state.has(root.querySelector('.yf-graph')));
+  const redraw = (root) => root.querySelectorAll('.yf-graph').forEach((graph) => { if (state.has(graph)) draw(graph); });
+  let restore = [];
+  window.addEventListener('beforeprint', () => {
+    if (restore.length) return;
+    restore = kept.map((root) => {
+      const { stack } = root.dataset;
+      const { containerType, contain } = root.style;
+      delete root.dataset.stack;
+      root.style.containerType = 'normal';
+      root.style.contain = 'inline-size';
+      redraw(root);
+      return () => {
+        if (stack !== undefined) root.dataset.stack = stack;
+        root.style.containerType = containerType;
+        root.style.contain = contain;
+        redraw(root);
+      };
+    });
+  });
+  window.addEventListener('afterprint', () => {
+    restore.forEach((undo) => undo());
+    restore = [];
   });
 
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && trigger) close(true); });

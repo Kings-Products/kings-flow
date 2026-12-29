@@ -1,23 +1,27 @@
 """The script in headless Chrome."""
 
+import re
 import unittest
 from itertools import pairwise
 from pathlib import Path
 
-from chrome import find_chrome, needs_chrome, run_page
+from chrome import _headless, find_chrome, needs_chrome, run_page
 from support import FolderCase
 from yaml2flow import (
     Card,
     Detail,
     Edge,
     Flow,
+    HeadLine,
     Kind,
     Options,
     Part,
     Port,
     PortSide,
+    StackBy,
     Step,
     Tag,
+    Tone,
     Value,
     page,
     read_flow,
@@ -28,6 +32,20 @@ from yaml2flow import (
 
 CHROME = find_chrome()
 EXAMPLES = Path(__file__).parent.parent / "examples"
+
+PRINTS = """
+const root = document.querySelector('.yf');
+const paths = () => root.querySelectorAll('.yf-edges path').length;
+const before = root.cloneNode().outerHTML;
+out.paths = [paths()];
+for (const name of ['beforeprint', 'afterprint']) {
+  window.dispatchEvent(new Event(name));
+  out.paths.push(paths());
+}
+const after = root.cloneNode();
+if (!after.getAttribute('style')) after.removeAttribute('style');
+out.same = after.outerHTML === before;
+"""
 
 DRAWING = """
 const graph = document.querySelector('.yf-graph');
@@ -163,6 +181,56 @@ out.legend = [...document.querySelectorAll('.yf-legend .yf-drawn')].map((e) => g
 const button = document.querySelector('[data-yf-all]');
 out.full = button.offsetWidth === button.parentElement.offsetWidth;
 """
+TURNS = """
+const paths = [...document.querySelectorAll('.yf-edges path:not(.yf-port-line)')];
+const [first] = [...document.querySelectorAll('.yf-card')].map((c) => c.getBoundingClientRect());
+const wide = [...document.querySelectorAll('.yf-card')].map((c) => c.getBoundingClientRect());
+const origin = document.querySelector('.yf-graph').getBoundingClientRect().left;
+const turns = paths.filter((p) => p.getAttribute('d').includes('Q'))
+  .map((p) => [...p.getAttribute('d').matchAll(/Q([\\d.]+) /g)].map((m) => Number(m[1])));
+out.fromSource = turns.map((t) => Math.round(t[0] - (first.right - origin)));
+out.toTarget = turns.map((t) => Math.round(wide[2].left - origin - t[2]));
+"""
+APART = """
+const down = [...document.querySelectorAll('.yf-edges path')].map((path) => {
+  const runs = [];
+  let y = 0, x = 0;
+  for (const [, op, args] of path.getAttribute('d').matchAll(/([MHVQ])([^MHVQ]+)/g)) {
+    const n = args.trim().split(/ +/).map(Number);
+    if (op === 'V') runs.push([Math.round(x * 10), Math.min(y, n[0]), Math.max(y, n[0])]);
+    if (op === 'H') x = n[0]; else if (op === 'V') y = n[0]; else { x = n[n.length - 2]; y = n[n.length - 1]; }
+  }
+  return runs;
+}).flatMap((runs, at) => runs.map((run) => [...run, at]));
+out.runs = down.length;
+// two runs closer than 2px read as one line
+out.overlaps = down.filter((a) => down.some((b) => a[3] !== b[3] && Math.abs(a[0] - b[0]) < 20
+  && Math.min(a[2], b[2]) - Math.max(a[1], b[1]) > 1)).length;
+"""
+ROOM = """
+const graph = document.querySelector('.yf-graph');
+out.room = Math.max(...[...graph.querySelectorAll('.yf-edges path')].map((p) => p.getBBox().y + p.getBBox().height)) <= graph.offsetHeight;
+"""
+STACKS = "out.graph = getComputedStyle(document.querySelector('.yf-graph')).display;"
+FILLS = """
+const graph = document.querySelector('.yf-graph');
+out.graph = getComputedStyle(graph).display;
+out.fills = [...graph.querySelectorAll('.yf-card')].every((c) => c.offsetWidth === graph.offsetWidth);
+"""
+INSIDE = "out.inside = document.querySelector('.yf').offsetWidth <= innerWidth;"
+# How far the line of a port goes up or down from the side of the card it belongs to.
+BESIDE = """
+const graph = document.querySelector('.yf-graph');
+const origin = graph.getBoundingClientRect().left;
+const port = document.querySelector('.yf-port');
+const card = document.querySelector(`.yf-card[data-card="${port.dataset.card}"]`).getBoundingClientRect();
+const turns = [...document.querySelector('.yf-port-line').getAttribute('d').matchAll(/Q([\\d.]+) /g)];
+out.beside = port.dataset.side === 'out' ? Math.round(Number(turns[0][1]) - (card.right - origin))
+  : Math.round(card.left - origin - Number(turns[turns.length - 1][1]));
+"""
+RECT = re.compile(
+    rb"/Rect \[([\d.]+) [\d.]+ [\d.]+ [\d.]+\][^>]*?/URI \(https://([a-z]+)\.example", re.S
+)
 
 
 @needs_chrome
@@ -321,6 +389,197 @@ class ScriptTest(FolderCase):
 
         self.assertEqual(out["legend"], ["flex"])
         self.assertTrue(out["full"])
+
+    def chain(self, *extra):
+        keys = "abc"
+        steps = (Step("s"),)
+        return Flow(
+            tuple(Card(k, k, steps=steps) for k in keys),
+            (Edge("a", "b"), Edge("b", "c"), Edge("a", "c")),
+            extra,
+        )
+
+    def test_skipping_edge_can_turn_next_to_its_target(self):
+        near = self.run_flow(self.chain(), TURNS, Options(turn_at_target=True))
+        far = self.run_flow(self.chain(), TURNS)
+
+        self.assertEqual(near["fromSource"], far["fromSource"])
+        self.assertEqual(near["toTarget"], [14])
+        self.assertGreater(far["toTarget"][0], near["toTarget"][0])
+
+    def test_lines_of_a_port_and_of_an_edge_do_not_run_over_each_other(self):
+        flow = Flow(
+            tuple(Card(k, k, steps=(Step("s"),) * (6 if k == "d" else 1)) for k in "abcde"),
+            (Edge("a", "b"), Edge("b", "c"), Edge("a", "d"), Edge("d", "e"), Edge("b", "d")),
+            (Port("b", PortSide.OUT, "p"),),
+        )
+
+        out = self.run_flow(flow, APART, width=2000)
+
+        self.assertGreater(out["runs"], 3)
+        self.assertEqual(out["overlaps"], 0)
+
+    def test_short_graph_makes_room_for_the_lines_below_its_cards(self):
+        flow = Flow(
+            (Card("a", "a"), Card("b", "b")),
+            (Edge("a", "b"),),
+            (Port("a", PortSide.OUT, "p"),),
+        )
+
+        out = self.run_flow(flow, ROOM)
+
+        self.assertTrue(out["room"])
+
+    def printed(self, options, stack_at=720):
+        """Where the links of two linked cards land on paper 600 pixels wide, by their host."""
+        cards = (
+            Card("a", "A", href="https://a.example"),
+            Card("b", "B", href="https://b.example"),
+        )
+        drawing = str(render(Flow(cards, (Edge("a", "b"),)), options=options).drawing)
+        # A link inside a button leaves a trace on paper only while the button is shown.
+        drawing = drawing.replace("<span>Fit</span>", '<a href="https://fit.example">Fit</a>')
+        path, pdf = self.folder / "print.html", self.folder / "print.pdf"
+        path.write_text(
+            f"<!doctype html><style>{stylesheet(stack_at=stack_at)} @page {{ size: 600px 900px;"
+            f" margin: 0 }} body {{ margin: 0 }}</style>{drawing}<script>{script()}</script>",
+            encoding="utf-8",
+        )
+        _headless(CHROME, path, "--virtual-time-budget=3000", f"--print-to-pdf={pdf}")
+        return {host.decode(): float(x) for x, host in RECT.findall(pdf.read_bytes())}
+
+    def test_paper_gets_one_column_unless_the_drawing_is_kept(self):
+        for stack_by in StackBy:
+            with self.subTest(stack_by):
+                column = self.printed(Options(stack_by=stack_by))
+                kept = self.printed(Options(stack_by=stack_by, print_drawing=True))
+
+                self.assertEqual(sorted(column), ["a", "b"])
+                self.assertAlmostEqual(column["a"], column["b"], delta=2)
+                self.assertEqual(sorted(kept), ["a", "b"])
+                self.assertGreater(kept["b"] - kept["a"], 100)
+
+    def test_narrow_window_draws_the_lines_only_while_a_kept_drawing_prints(self):
+        for stack_by in StackBy:
+            for kept, expected in ((True, [0, 3, 0]), (False, [0, 0, 0])):
+                with self.subTest(stack_by, kept=kept):
+                    options = Options(stack_by=stack_by, print_drawing=kept)
+
+                    out = self.run_flow(self.chain(), PRINTS, options, width=500)
+
+                    self.assertEqual(out["paths"], expected)
+                    self.assertTrue(out["same"])
+
+    def test_script_in_the_page_twice_leaves_the_screen_as_it_was_after_printing(self):
+        path = self.folder / "twice.html"
+        html = page(self.chain(), options=Options(print_drawing=True))
+        path.write_text(
+            html.replace("</body>", f"<script>{script()}</script></body>"), encoding="utf-8"
+        )
+
+        out = run_page(CHROME, path, PRINTS, width=500)
+
+        self.assertEqual(out["paths"], [0, 3, 0])
+        self.assertTrue(out["same"])
+
+    def test_paper_that_keeps_the_drawing_gets_no_scroll_shade(self):
+        sheet = stylesheet()
+        paper = sheet[sheet.index("@media print") :]
+
+        for side in ("before", "after"):
+            self.assertRegex(
+                paper, rf"\[data-print\]\) \.yf-figure::{side}[^{{]*\{{ display: none !important"
+            )
+
+    def test_paper_width_does_not_stack_a_kept_viewport_drawing(self):
+        # Headless Chrome answers a width query on paper with the width of US Letter, 816px.
+        kept = self.printed(Options(stack_by=StackBy.VIEWPORT, print_drawing=True), stack_at=900)
+
+        self.assertGreater(kept["b"] - kept["a"], 100)
+
+    def test_viewport_stacks_the_cards_of_a_narrow_window_over_its_whole_width(self):
+        options = Options(stack_by=StackBy.VIEWPORT)
+
+        out = self.run_flow(self.chain(), FILLS, options, width=500)
+
+        self.assertEqual(out, {"graph": "block", "fills": True})
+
+    def test_viewport_drawing_does_not_widen_a_grid_item(self):
+        keys = [str(n) for n in range(8)]
+        flow = Flow(tuple(Card(k, k) for k in keys), tuple(map(Edge, keys, keys[1:])))
+        path = self.folder / "page.html"
+        html = page(flow, options=Options(stack_by=StackBy.VIEWPORT))
+        path.write_text(
+            html.replace("</head>", "<style>main { display: grid; }</style></head>"),
+            encoding="utf-8",
+        )
+
+        out = run_page(CHROME, path, INSIDE)
+
+        self.assertTrue(out["inside"])
+
+    def test_port_line_shares_no_count_with_edges_that_stay_above_it(self):
+        flow = Flow(
+            tuple(Card(k, k) for k in ("a", "low", "b", "c")),
+            (Edge("a", "b"), Edge("low", "b"), Edge("b", "c"), Edge("a", "c")),
+            (Port("low", PortSide.OUT, "p"),),
+        )
+
+        out = self.run_flow(flow, BESIDE, width=2000)
+
+        self.assertEqual(out["beside"], 14)
+
+    def test_entering_port_line_counts_from_its_side_with_a_place_to_spare(self):
+        flow = Flow(
+            tuple(Card(k, k) for k in ("a", "b", "c", "low")),
+            (Edge("a", "b"), Edge("b", "c"), Edge("b", "low"), Edge("a", "low")),
+            (Port("c", PortSide.IN, "p"),),
+        )
+        path = self.folder / "page.html"
+        html = page(flow).replace("</head>", "<style>.yf { --yf-gap: 24px; }</style></head>")
+        path.write_text(html, encoding="utf-8")
+
+        out = run_page(CHROME, path, BESIDE, width=2000)
+
+        self.assertEqual(out["beside"], 10)
+
+    def test_lines_of_cards_of_both_borders_in_a_column_do_not_run_over_each_other(self):
+        thin = HeadLine("x", tone=Tone.PLAIN)
+        wide = HeadLine("x", tone=Tone.AMBER)
+        flow = Flow(
+            (
+                Card("a", "a", line=thin),
+                Card("d", "d", line=wide),
+                Card("b", "b"),
+                Card("c", "c"),
+                Card("e", "e"),
+            ),
+            (
+                Edge("a", "b"),
+                Edge("d", "b"),
+                Edge("b", "c"),
+                Edge("b", "e"),
+                Edge("a", "c"),
+                Edge("d", "e"),
+            ),
+        )
+
+        out = self.run_flow(flow, APART, Options(turn_at_target=True, own_lanes=True), width=2000)
+
+        self.assertEqual(out["overlaps"], 0)
+
+    def test_width_that_stacks_is_that_of_the_drawing_or_of_the_window(self):
+        flow = self.chain()
+        for stack_by, expected in ((StackBy.CONTAINER, "block"), (StackBy.VIEWPORT, "grid")):
+            with self.subTest(stack_by):
+                path = self.folder / "page.html"
+                html = page(flow, options=Options(stack_by=stack_by))
+                narrow = "<style>.yf { max-width: 600px; }</style></head>"
+                path.write_text(html.replace("</head>", narrow), encoding="utf-8")
+
+                out = run_page(CHROME, path, STACKS)
+
+                self.assertEqual(out["graph"], expected)
 
     def test_print_shows_what_is_shut_and_hides_the_lines(self):
         css = stylesheet()
