@@ -1,0 +1,94 @@
+import contextlib
+import io
+import json
+import os
+import unittest
+from unittest import mock
+
+from docs import DocsError
+from docs.__main__ import main, prepare
+
+from support import TreeCase
+
+
+class PrepareTests(TreeCase):
+    def test_the_sources_and_the_configuration_of_the_site_are_written(self):
+        self.write_files(
+            {
+                "wiki/_Sidebar.md": "- [[Home|Overview]]\n**Reference**\n- [[Command line|CLI]]\n",
+                "wiki/Overview.md": "Read [cli](CLI). More.\n",
+                "wiki/CLI.md": "# Command line\n\nThe options.\n",
+            }
+        )
+
+        prepare(self.folder / "wiki", self.folder)
+
+        index = (self.folder / "pages" / "index.md").read_text(encoding="utf-8")
+        config = (self.folder / "mkdocs.yml").read_text(encoding="utf-8")
+        self.assertEqual(index, "Read [cli](reference/cli.md). More.\n")
+        self.assertIn('nav: [{"Home": "index.md"}, {"Reference": [{"Command line"', config)
+        self.assertTrue((self.folder / "pages" / "assets" / "docs.css").is_file())
+        self.assertIn("custom_dir: theme\n", config)
+        plugins = json.loads(config.split("\nplugins: ")[1])
+        llmstxt = plugins[1]["llmstxt"]
+        self.assertEqual(llmstxt["full_output"], "llms-full.txt")
+        self.assertEqual(llmstxt["sections"]["Docs"], [{"index.md": "Read cli."}])
+        self.assertIn(
+            "/llms-full.txt), [GitHub repository](https://github.com/",
+            llmstxt["markdown_description"],
+        )
+        self.assertTrue((self.folder / "theme" / "main.html").is_file())
+
+    def test_a_page_without_text_is_refused(self):
+        self.write_files(
+            {"wiki/_Sidebar.md": "- [[Home|Overview]]\n", "wiki/Overview.md": "# Home\n"}
+        )
+
+        with self.assertRaisesRegex(DocsError, "Overview.md has no text"):
+            prepare(self.folder / "wiki", self.folder)
+
+
+class MainTests(TreeCase):
+    def test_every_build_checks_the_text_files_and_the_pointers_to_them(self):
+        self.write_files(
+            {
+                "wiki/_Sidebar.md": "- [[CLI]]\n- [[Flow-file]]\n",
+                "wiki/CLI.md": "# Command line\n\nThe options.\n",
+                "wiki/Flow-file.md": "# Flow file\n\nThe keys.\n",
+            }
+        )
+        build = self.folder / "build"
+
+        with (
+            mock.patch.dict(os.environ, {"DOCS_WIKI": str(self.folder / "wiki")}),
+            mock.patch("docs.__main__._BUILD", build),
+            mock.patch("docs.__main__._build_site"),
+            mock.patch("docs.__main__.checks.check_command_options"),
+            mock.patch("docs.__main__.checks.check_format_keys"),
+            mock.patch("docs.__main__.checks.check_site_links"),
+            mock.patch("docs.__main__.checks.check_text_copies") as check,
+            mock.patch("docs.__main__.checks.check_text_pointers") as pointers,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            code = main()
+
+        self.assertEqual(code, 0)
+        check.assert_called_once()
+        pointers.assert_called_once()
+
+    def test_a_problem_of_the_wiki_fails_with_its_reason(self):
+        errors = io.StringIO()
+
+        with (
+            mock.patch.dict(os.environ, {"DOCS_WIKI": str(self.folder)}),
+            mock.patch("docs.__main__._BUILD", self.folder / "build"),
+            contextlib.redirect_stderr(errors),
+        ):
+            code = main()
+
+        self.assertEqual(code, 1)
+        self.assertIn("docs: the wiki has no _Sidebar.md", errors.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

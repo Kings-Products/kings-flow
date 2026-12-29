@@ -22,7 +22,9 @@ class ReaderTest(FolderCase):
     def test_examples_are_read(self):
         found = [read_flow(path) for path in sorted(EXAMPLES.glob("*.yml"))]
 
-        self.assertEqual([f.name for f in found], ["Build and release", "Morning brief"])
+        self.assertEqual(
+            [f.name for f in found], ["Build and release", "Morning brief", "Online order"]
+        )
 
     def test_scalars_stay_as_written(self):
         path = self.write("""

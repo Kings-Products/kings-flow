@@ -1,0 +1,37 @@
+name: Online order
+description: What happens between the click on "Buy" and the package at the door.
+trigger: [a customer buys]
+cards:
+  payment:
+    name: Payment
+    description: Charges the customer
+    passes:
+      packing: items to pack
+      invoice: amount paid
+    steps:
+      - Check the card
+      - name: Hold the items
+        note: for 30 minutes
+  packing:
+    name: Packing
+    description: Gets the box ready
+    needs: [payment]
+    passes: [packed box]
+    steps:
+      - Pick the items
+      - name: Close the box
+        waits: someone checks it
+  invoice:
+    name: Invoice
+    needs: [payment]
+    passes: [invoice number]
+    steps:
+      - Write the invoice
+  delivery:
+    name: Delivery
+    description: Takes it to the door
+    needs: [packing, invoice]
+    steps:
+      - Print the label
+      - name: Send a message
+        note: when there is a phone number

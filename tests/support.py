@@ -33,3 +33,10 @@ class FolderCase(unittest.TestCase):
         path = self.folder / name
         path.write_text(textwrap.dedent(text), encoding="utf-8")
         return path
+
+
+class TreeCase(FolderCase):
+    def write_files(self, files: dict[str, str]) -> None:
+        for name, text in files.items():
+            (self.folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.folder / name).write_text(text, encoding="utf-8")

@@ -1,0 +1,51 @@
+# Theme of the documentation site. `python -m docs` adds `docs_dir`, `site_dir`, `nav` and `plugins`.
+site_name: Kings Flow
+site_description: Draws a flow of cards as a self-contained HTML page, from a YAML file or from Python.
+site_url: https://kings-products.github.io/kings-flow/
+repo_url: https://github.com/Kings-Products/kings-flow
+repo_name: Kings-Products/kings-flow
+
+theme:
+  custom_dir: theme
+  language: en
+  font: false
+  features:
+    - content.code.copy
+    - navigation.footer
+    - navigation.sections
+    - search.highlight
+    - toc.follow
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: lucide/sun
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: lucide/moon
+        name: Switch to light mode
+
+extra_css:
+  - assets/docs.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format

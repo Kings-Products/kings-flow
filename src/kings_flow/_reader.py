@@ -67,6 +67,7 @@ _CARD_KEYS = (
     "enters",
     "leaves",
 )
+_OPTIONAL_KEYS = ("reason", "default")
 _STEP_KEYS = ("name", "uses", "note", "waits", "href", "tags")
 _NEED_KEYS = ("card", "line", "uncertain", "note")
 _VALUE_KEYS = ("text", "kind", "href", "note")
@@ -309,7 +310,7 @@ class _File:
                 option = {}
             elif not isinstance(option, dict):
                 option = {"reason": option}
-            self._known(option, ("reason", "default"), f"{where}.optional")
+            self._known(option, _OPTIONAL_KEYS, f"{where}.optional")
             reason = self._text(option.get("reason"), f"{where}.optional.reason")
             # `null` and `~` are values here, shown like any other.
             default = option.get("default")

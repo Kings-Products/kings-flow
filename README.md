@@ -1,68 +1,116 @@
 # Kings Flow
 
-A Python library and command line that draws a flow of cards as self-contained HTML: cards in
-columns by what they need, numbered steps, and lines that say what is passed on.
+[![Version](https://img.shields.io/pypi/v/kings-flow?label=version&color=orange)](https://pypi.org/project/kings-flow/)
+![Python](https://img.shields.io/badge/python-3.11+-blue?logo=python)
+[![Documentation](https://img.shields.io/badge/GitHub_Pages-documentation-8250df?logo=githubpages&logoColor=white)](https://kings-products.github.io/kings-flow/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-brightgreen)](https://github.com/Kings-Products/kings-flow/blob/main/LICENSE)
 
-Early version: the API and the file format may still change.
+Write your flow in a YAML file and Kings Flow draws it as an HTML page.
+
+A Python command line tool and library. Any process made of steps can be drawn: an order, a routine, an approval, a
+release. You describe the cards, the steps of each one and what it passes on, and it places the cards and draws the
+lines. The page is a single file that opens from disk and loads nothing from the network.
+
+<p align="center"><img width="97%" src="https://raw.githubusercontent.com/Kings-Products/kings-flow/main/docs/assets/demo.png" alt="Drawing of an online order: Payment leads to Packing and Invoice, and both lead to Delivery"/></p>
+
+> [!NOTE]
+> The file follows Kings Flow's own format. It does not read the YAML of other tools, such as a GitHub Actions
+> workflow. This is an early version: the format may still change.
+
+<details>
+<summary>Index</summary>
+
+- [Requirements](#requirements)
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Documentation](#documentation)
+- [Author](#author)
+
+</details>
+
+## Requirements
+
+| Tool | Version |
+|---|---|
+| Python | 3.11 or newer |
+
+## Install
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install kings-flow
+```
 
 ## Quick start
 
-```bash
-git clone https://github.com/Kings-Products/kings-flow
-cd kings-flow
-pip install .
-kings-flow build examples/morning-brief.yml -o flow.html
-```
-
-The page opens from disk and loads nothing from the network.
-
-## Example
+Save this as `order.yml`. It is a shorter version of the flow in the image, which is
+[online-order.yml](https://github.com/Kings-Products/kings-flow/blob/main/examples/online-order.yml).
 
 ```yaml
-name: Orders of the day
+name: Online order
 cards:
-  read:
-    name: Read
+  payment:
+    name: Payment
     passes:
-      pack: orders to pack
+      packing: items to pack
+      invoice: amount paid
     steps:
-      - name: Read the queue
-        uses: orders.py
-  pack:
-    name: Pack
-    needs: [read]
-    when: there are orders to pack
+      - Check the card
+      - Hold the items
+  packing:
+    name: Packing
+    needs: [payment]
+    passes: [packed box]
     steps:
-      - name: Print the labels
-        waits: you check the address
+      - Pick the items
+      - name: Close the box
+        waits: someone checks it
+  invoice:
+    name: Invoice
+    needs: [payment]
+    passes: [invoice number]
+    steps:
+      - Write the invoice
+  delivery:
+    name: Delivery
+    needs: [packing, invoice]
+    steps:
+      - Print the label
 ```
 
-[examples/build-and-release.yml](examples/build-and-release.yml) shows head lines, kinds, tags,
-entries and exits, and a dotted and an uncertain line;
-[examples/morning-brief.yml](examples/morning-brief.yml) shows `when`, `optional` and `waits`.
+`needs` says which cards come before, and `passes` what a card hands to the next ones.
 
-## From Python
+```bash
+# Draw the flow, then open order.html
+kings-flow build order.yml -o order.html
+```
+
+The same from Python:
 
 ```python
-from kings_flow import Card, Edge, Flow, render, script, stylesheet
+from pathlib import Path
 
-flow = Flow(cards=(Card("a", "Read"), Card("b", "Pack")), edges=(Edge("a", "b", ("orders",)),))
-rendered = render(flow, prefix="orders")
-page = (
-    f"<style>{stylesheet()}</style>{rendered.drawing}{rendered.listing}<script>{script()}</script>"
-)
+from kings_flow import page, read_flow
+
+Path("order.html").write_text(page(read_flow("order.yml")), encoding="utf-8")
 ```
 
-Every colour, font and size is a `--kf-*` custom property, for light and dark.
+## Documentation
 
-Cards stack into one column when the drawing's container, not the window, is 720px wide or less.
-There the legend drops its line and marker entries and the expand button keeps its own width;
-`--kf-narrow-drawn: inline-flex` keeps the entries and `--kf-narrow-btn: 100%` widens the button.
+> [!IMPORTANT]
+> The [site](https://kings-products.github.io/kings-flow/) has the complete documentation.
 
-`Options` also takes `expand_all=False` (no expand button), `blocks=True` (the facts of a card
-grouped into what it receives and passes on), `own_lanes=True` (a lane for each line that skips a
-column) and `flip_popover=True`. `Labels` holds the words of the legend, the cards and the popovers.
+## Author
 
-## License
-
-[Apache-2.0](LICENSE).
+<table>
+    <tr>
+        <td align="center">
+            <a href="https://github.com/Gui25Reis">
+                <img src="https://avatars1.githubusercontent.com/u/48360732" width="100px;" alt="Gui Reis's profile picture at GitHub"/><br>
+                <sub>
+                    <b>Gui Reis</b>
+                </sub>
+            </a>
+        </td>
+    </tr>
+</table>

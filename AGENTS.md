@@ -42,11 +42,46 @@ A leading underscore marks a module that is not public API. `tests/test_<module>
 - Type hints everywhere, one job per function, relative imports inside the package.
 - Tests name the behaviour and run Given / When / Then separated by blank lines.
 
+## Documentation
+
+The pages of the site are in the repository's wiki, not here; `_Sidebar.md` of the wiki says which
+pages go to the site, their order and names. `docs/` holds the theme and `python -m docs`, which
+builds the site from the wiki with Zensical into `build/docs-site` and checks it.
+
+| Module | Role |
+|---|---|
+| `docs/__main__.py` | Gets the wiki (`DOCS_WIKI`, or a clone of the published one), builds and checks |
+| `docs/wiki.py` | The sidebar, the conversion of wiki links and the description of each page |
+| `docs/checks.py` | Empty pages, anchors, README links, the pages of the text files, the pointers to them, the CLI option tables of `CLI.md` and the key tables of `Flow-file.md` |
+| `docs/theme/main.html` | The line under each title that points an AI to the text of the page |
+| `docs/assets/`, `docs/config.yml` | Theme, and the screenshot the README and the wiki show |
+
+The site is also published as text ([llms.txt](https://llmstxt.org)) by the `llmstxt` plugin of
+Zensical, which `python -m docs` configures from the sidebar: a Markdown copy of each page as
+`index.md` beside its HTML, `llms.txt`, `llms-full.txt` and the `describedby` and `alternate` links
+of each head.
+
+A new command, option of a command or key of the flow file fails the build until its wiki page lists it. So does a
+page with no paragraph under its title: its first sentence describes the page in `llms.txt`. A text
+change goes in the wiki branch `pr-<number>` of its pull request.
+
+## Releases
+
+| Workflow | Does |
+|---|---|
+| `main.yml` | On a push to `main`: tag and GitHub Release (from the PR title), `deploy / pypi`, then the site |
+| `site-publish.yml` | Publishes the documentation on GitHub Pages; called by the release, or run by hand from `main` |
+| `wiki-sync.yml` | Publishes the wiki branch of a merged PR |
+
+PyPI trusts `main.yml` and the `pypi` environment (trusted publishing, project `kings-flow`): renaming
+either one breaks publishing. `README.md` is also the PyPI page, so its links are absolute.
+
 ## Commands
 
-- Install: `pip install -e . ruff`
+- Install: `pip install -e . ruff`; for the documentation, `pip install -e '.[docs]'`
 - Tests: `python -m unittest discover -s tests`
 - Lint: `ruff check . && ruff format --check .`
+- Documentation site: `DOCS_WIKI=<folder of the wiki> python -m docs`
 
 ## Rules
 
