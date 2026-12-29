@@ -1,0 +1,44 @@
+/* Accent and surfaces follow the --yf-* tokens of the library (src/yaml2flow/static/yaml2flow.css). */
+[data-md-color-scheme="default"] {
+  color-scheme: light;
+  --md-primary-fg-color: #0a6c76;
+  --md-accent-fg-color: #0a6c76;
+  --md-accent-fg-color--transparent: #0a6c761a;
+  --md-typeset-a-color: #0a6c76;
+}
+
+[data-md-color-scheme="slate"] {
+  color-scheme: dark;
+  --md-primary-fg-color: #4fc1cb;
+  --md-accent-fg-color: #4fc1cb;
+  --md-accent-fg-color--transparent: #4fc1cb26;
+  --md-typeset-a-color: #4fc1cb;
+  --md-default-bg-color: #0e1012;
+}
+
+.md-content .md-typeset a:not(.headerlink) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+:root {
+  --md-text-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --md-code-font: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+/* The project has no logo: without this the theme puts its own icon beside the name. */
+.md-header__button.md-logo,
+.md-nav__title .md-logo {
+  display: none;
+}
+
+/* The line under each title that points an AI to the text of the page. */
+.md-typeset .docs-ai {
+  margin-top: -1.2rem;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.64rem;
+}
+
+.md-content .md-typeset .docs-ai a {
+  color: inherit;
+}

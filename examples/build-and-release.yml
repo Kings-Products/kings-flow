@@ -1,0 +1,55 @@
+name: Build and release
+description: A made-up CI workflow that builds, tests and publishes a tool.
+trigger: [push to main]
+labels:
+  after: needs
+  dotted: passed on past a job in between
+  port_in: comes from outside the run
+  port_out: leaves the workflow
+  uncertain: it depends on a value known when the workflow runs
+kinds:
+  artifact: {label: Run artifact, icon: box}
+  asset: {label: Release asset, icon: tag}
+  site: {label: Web site, icon: globe}
+cards:
+  build:
+    line: {text: linux-large, icon: box, tone: amber, legend: Linux}
+    passes:
+      test: [{text: tool.tar.gz, kind: file}, version]
+      publish: {text: tool.tar.gz, kind: file}
+    enters:
+      - {name: toolchain, kind: artifact, details: {Via: a cache step}}
+    steps:
+      - Check out
+      - name: Compile
+        tags: [{text: if, legend: conditional, title: "changes.outputs.code == 'true'", expands: true}]
+      - name: Pack
+        uses: ./actions/pack
+  test:
+    line: {text: matrix of systems, icon: value, tone: dashed, legend: Expression}
+    needs: [build]
+    passes: [report]
+    tags: [{text: "matrix: os", legend: matrix axes}]
+    leaves:
+      - {name: coverage, kind: artifact, uncertain: true, note: Kept in the run when coverage is on.}
+    steps: [Run the tests]
+  notes:
+    line: {text: windows-latest, icon: box, tone: blue, legend: Windows}
+    needs: [build]
+    steps: [Write the notes]
+  publish:
+    line: {text: macos-15, icon: box, tone: slate, legend: macOS}
+    needs: [test, notes, {card: build, line: dotted}]
+    open: false
+    passes:
+      - {text: address of the release, href: "https://example.com/releases/latest", note: read by the site}
+    leaves:
+      - {name: tool.tar.gz, kind: asset}
+    steps: [Sign, Upload]
+  site:
+    line: {text: shared/site.yml, icon: globe, tone: accent, legend: Calls a workflow}
+    href: https://example.com/shared/site
+    needs:
+      - {card: publish, uncertain: true, note: Only when the release is public.}
+    leaves:
+      - {name: documentation, kind: site}

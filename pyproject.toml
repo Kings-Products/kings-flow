@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[project]
+name = "yaml2flow"
+dynamic = ["version"]
+description = "Draws a flow of cards as a self-contained HTML page, from a YAML file or from Python."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{name = "Guilherme Reis"}]
+keywords = ["diagram", "flowchart", "pipeline", "html", "yaml", "documentation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Topic :: Documentation",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Environment :: Console",
+]
+dependencies = [
+    "Jinja2>=3.1",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+docs = ["zensical==0.1.7"]
+
+[project.urls]
+Documentation = "https://kings-products.github.io/yaml2flow/"
+Repository = "https://github.com/Kings-Products/yaml2flow"
+Issues = "https://github.com/Kings-Products/yaml2flow/issues"
+
+[project.scripts]
+yaml2flow = "yaml2flow.cli:main"
+
+[tool.hatch.version]
+source = "vcs"
+
+# Pre-release tags (X.Y.Z-dev.N) are not versions: without this, every build after one fails.
+[tool.hatch.version.raw-options]
+git_describe_command = ["git", "describe", "--dirty", "--tags", "--long", "--match", "[0-9]*.[0-9]*.[0-9]*", "--exclude", "*-*"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/yaml2flow"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "PTH", "RUF", "D"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests are described by their names.
+"tests/*" = ["E501", "D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
