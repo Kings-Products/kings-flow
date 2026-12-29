@@ -24,6 +24,7 @@ lines. The page is a single file that opens from disk and loads nothing from the
 - [Install](#install)
 - [Quick start](#quick-start)
 - [Documentation](#documentation)
+- [Third-party software](#third-party-software)
 - [Author](#author)
 
 </details>
@@ -99,6 +100,13 @@ Path("order.html").write_text(page(read_flow("order.yml")), encoding="utf-8")
 
 > [!IMPORTANT]
 > The [site](https://kings-products.github.io/yaml2flow/) has the complete documentation.
+
+## Third-party software
+
+| Name | What for | Licence |
+|---|---|---|
+| [Jinja](https://github.com/pallets/jinja) | Python dependency: page templates | BSD-3-Clause |
+| [PyYAML](https://github.com/yaml/pyyaml) | Python dependency: YAML | MIT |
 
 ## Author
 
