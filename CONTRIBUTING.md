@@ -4,7 +4,7 @@
 
 | Step | What to do |
 |---|---|
-| 1. Issue | [Open one](https://github.com/Kings-Products/kings-flow/issues/new) and wait for a maintainer to agree before writing code. A typo or another small fix can go straight to a pull request |
+| 1. Issue | [Open one](https://github.com/Kings-Products/yaml2flow/issues/new) and wait for a maintainer to agree before writing code. A typo or another small fix can go straight to a pull request |
 | 2. Fork | Fork the repository and work in a branch of your fork: only maintainers push here |
 | 3. Pull request | Open it from your fork into `main`, with `Fixes #<issue>` in the text |
 | 4. Review | A maintainer reviews it and merges it |
@@ -16,8 +16,8 @@ A security problem never goes in an issue: see [SECURITY.md](./SECURITY.md).
 Python 3.11 or newer and git.
 
 ```bash
-git clone https://github.com/Kings-Products/kings-flow
-cd kings-flow
+git clone https://github.com/Kings-Products/yaml2flow
+cd yaml2flow
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e . ruff==0.17.7
 ```
@@ -51,7 +51,7 @@ The layout and the design rules are in [AGENTS.md](./AGENTS.md).
 ## Documentation
 
 The pages of the site are in the
-[wiki](https://github.com/Kings-Products/kings-flow/wiki), not in this repository. `_Sidebar.md`
+[wiki](https://github.com/Kings-Products/yaml2flow/wiki), not in this repository. `_Sidebar.md`
 of the wiki says which pages go to the site, their order, sections and names. `docs/` holds the theme
 and the program that builds the site from the wiki with Zensical.
 
@@ -66,19 +66,19 @@ address.
 
 ```bash
 pip install -e '.[docs]'
-git clone https://github.com/Kings-Products/kings-flow.wiki.git ../kings-flow.wiki
+git clone https://github.com/Kings-Products/yaml2flow.wiki.git ../yaml2flow.wiki
 
 # The wiki branch of your pull request
-git -C ../kings-flow.wiki switch -c pr-<number>
+git -C ../yaml2flow.wiki switch -c pr-<number>
 
 # Build into build/docs-site with the pages of that folder; without DOCS_WIKI, the published wiki
-DOCS_WIKI=../kings-flow.wiki python -m docs
+DOCS_WIKI=../yaml2flow.wiki python -m docs
 
 # Look at it at http://localhost:8000
 python -m http.server -d build/docs-site
 
 # Commit the text in the wiki folder, then
-git -C ../kings-flow.wiki push -u origin pr-<number>
+git -C ../yaml2flow.wiki push -u origin pr-<number>
 ```
 
 From a fork you cannot push to the wiki: put the text in the pull request description. A maintainer

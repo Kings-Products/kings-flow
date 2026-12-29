@@ -27,7 +27,7 @@ class Rendered:
     """The same content as a plain list, complete without the script."""
 
 
-def render(flow: Flow, *, prefix: str = "kf", options: Options | None = None) -> Rendered:
+def render(flow: Flow, *, prefix: str = "yf", options: Options | None = None) -> Rendered:
     """Draw a flow.
 
     Args:
@@ -61,7 +61,7 @@ def render(flow: Flow, *, prefix: str = "kf", options: Options | None = None) ->
     )
 
 
-def page(flow: Flow, *, prefix: str = "kf", options: Options | None = None) -> str:
+def page(flow: Flow, *, prefix: str = "yf", options: Options | None = None) -> str:
     """One self-contained HTML page of a flow, which loads nothing.
 
     Args:
@@ -88,12 +88,12 @@ def page(flow: Flow, *, prefix: str = "kf", options: Options | None = None) -> s
 
 def stylesheet() -> str:
     """The style sheet every drawing and listing uses, once per page."""
-    return (_HERE / "static" / "kings_flow.css").read_text(encoding="utf-8")
+    return (_HERE / "static" / "yaml2flow.css").read_text(encoding="utf-8")
 
 
 def script() -> str:
     """The script that draws the lines, once per page and after the markup."""
-    return (_HERE / "static" / "kings_flow.js").read_text(encoding="utf-8")
+    return (_HERE / "static" / "yaml2flow.js").read_text(encoding="utf-8")
 
 
 def _icons_used(flow: Flow) -> Iterator[str | None]:

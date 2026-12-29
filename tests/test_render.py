@@ -1,7 +1,8 @@
 import re
 import unittest
 
-from kings_flow import (
+from support import Elements
+from yaml2flow import (
     Card,
     Detail,
     Edge,
@@ -22,7 +23,6 @@ from kings_flow import (
     script,
     stylesheet,
 )
-from support import Elements
 
 HOSTILE = '"><img src=x onerror=alert(1)></script></template>'
 
@@ -104,20 +104,20 @@ class RenderTest(unittest.TestCase):
         drawing = render(flow(icons={"dot": '<circle cx="12" cy="12" r="4"/>'})).drawing
 
         self.assertIn(
-            '<symbol id="kf-i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></symbol>',
+            '<symbol id="yf-i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/></symbol>',
             drawing,
         )
 
     def test_listing_holds_the_steps_even_when_the_drawing_does_not(self):
         rendered = render(flow(), options=Options(steps=False))
 
-        self.assertNotIn("kf-step", rendered.drawing)
+        self.assertNotIn("yf-step", rendered.drawing)
         self.assertIn("one", rendered.listing)
 
     def test_zoom_and_highlight_can_be_switched_off(self):
         drawing = render(flow(), options=Options(zoom=False, highlight=False)).drawing
 
-        self.assertNotIn("data-kf-zoom", drawing)
+        self.assertNotIn("data-yf-zoom", drawing)
         self.assertIn('data-highlight="off"', drawing)
 
     def test_card_says_whether_it_starts_closed(self):
@@ -126,7 +126,7 @@ class RenderTest(unittest.TestCase):
 
         drawing = render(Flow(cards), options=Options(open=False)).drawing
 
-        closed = ["data-closed" in a for a in Elements(drawing).classed("kf-card")]
+        closed = ["data-closed" in a for a in Elements(drawing).classed("yf-card")]
         self.assertEqual(closed, [True, False])
 
     def test_ports_are_drawn_at_the_sides(self):
@@ -134,15 +134,15 @@ class RenderTest(unittest.TestCase):
 
         found = Elements(render(flow(ports=ports)).drawing)
 
-        self.assertEqual([a["data-side"] for a in found.classed("kf-port")], ["in", "out"])
-        self.assertIn("var(--kf-port-w) repeat(2,", found.classed("kf-graph")[0]["style"])
+        self.assertEqual([a["data-side"] for a in found.classed("yf-port")], ["in", "out"])
+        self.assertIn("var(--yf-port-w) repeat(2,", found.classed("yf-graph")[0]["style"])
 
     def test_tone_of_the_head_line_colours_the_card(self):
         cards = (Card("a", "A", line=HeadLine("x", tone=Tone.BLUE)),)
 
         found = Elements(render(Flow(cards)).drawing)
 
-        self.assertEqual(len(found.classed("kf-tone-blue")), 1)
+        self.assertEqual(len(found.classed("yf-tone-blue")), 1)
 
     def test_listing_and_cards_hold_what_is_otherwise_only_drawn(self):
         example = Flow(
@@ -187,14 +187,14 @@ class RenderTest(unittest.TestCase):
 
         listing = render(Flow((card,))).listing
 
-        self.assertIn('<span class="kf-expr">EXPR</span>', listing)
+        self.assertIn('<span class="yf-expr">EXPR</span>', listing)
 
     def test_page_prints_without_the_list_and_motion_and_dark_colours_are_set(self):
         html = page(flow())
 
-        self.assertIn("@media print { .kf-page-list { display: none; } }", html)
+        self.assertIn("@media print { .yf-page-list { display: none; } }", html)
         self.assertIn("@media (prefers-reduced-motion: reduce)", stylesheet())
-        self.assertEqual(stylesheet().count("--kf-hl: #4fc1cb;"), 2)
+        self.assertEqual(stylesheet().count("--yf-hl: #4fc1cb;"), 2)
 
     def test_an_icon_that_is_no_symbol_is_refused(self):
         kind = Kind("k", "K", icon='x"><img>')
@@ -215,9 +215,9 @@ class RenderTest(unittest.TestCase):
 
         drawn = render(example, options=options).drawing
 
-        self.assertNotIn("data-kf-all", drawn)
+        self.assertNotIn("data-yf-all", drawn)
         self.assertIn('data-lanes="own" data-flip', drawn)
-        self.assertIn('<span class="kf-block-h">passes on</span>', drawn)
+        self.assertIn('<span class="yf-block-h">passes on</span>', drawn)
 
     def test_rendering_is_deterministic(self):
         self.assertEqual(page(flow()), page(flow()))

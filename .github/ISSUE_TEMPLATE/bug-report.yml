@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Kings Flow does not work as documented.
+description: Something in yaml2flow does not work as documented.
 labels: [bug]
 body:
   - type: markdown
@@ -24,8 +24,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Kings Flow version
-      description: The output of `kings-flow --version`.
+      label: yaml2flow version
+      description: The output of `yaml2flow --version`.
     validations:
       required: true
   - type: input

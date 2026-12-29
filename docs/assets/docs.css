@@ -1,4 +1,4 @@
-/* Accent and surfaces follow the --kf-* tokens of the library (src/kings_flow/static/kings_flow.css). */
+/* Accent and surfaces follow the --yf-* tokens of the library (src/yaml2flow/static/yaml2flow.css). */
 [data-md-color-scheme="default"] {
   color-scheme: light;
   --md-primary-fg-color: #0a6c76;

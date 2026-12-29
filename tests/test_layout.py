@@ -1,7 +1,7 @@
 import unittest
 from itertools import pairwise
 
-from kings_flow import (
+from yaml2flow import (
     FILE,
     Card,
     Edge,
@@ -15,7 +15,7 @@ from kings_flow import (
     Tone,
     Value,
 )
-from kings_flow._layout import LegendKind, build_layout
+from yaml2flow._layout import LegendKind, build_layout
 
 
 def cards(*keys):

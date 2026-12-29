@@ -1,4 +1,4 @@
-"""Kings Flow: draws a flow of cards as self-contained HTML."""
+"""yaml2flow: draws a flow of cards as self-contained HTML."""
 
 from importlib.metadata import PackageNotFoundError, version
 
@@ -27,7 +27,7 @@ from .model import (
 )
 
 try:
-    __version__ = version("kings-flow")
+    __version__ = version("yaml2flow")
 except PackageNotFoundError:
     __version__ = "0.0.0"
 

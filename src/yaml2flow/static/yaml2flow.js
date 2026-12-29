@@ -29,16 +29,16 @@
     return spots.find((s) => s.room >= MARKER_GAP) || spots.reduce((best, s) => (s.room > best.room ? s : best));
   };
 
-  const rootOf = (el) => el.closest('[data-kf]');
+  const rootOf = (el) => el.closest('[data-yf]');
   const icon = (root, name) => {
     const svg = document.createElementNS(SVG, 'svg');
-    svg.setAttribute('class', 'kf-icon');
+    svg.setAttribute('class', 'yf-icon');
     svg.setAttribute('aria-hidden', 'true');
-    svg.appendChild(document.createElementNS(SVG, 'use')).setAttribute('href', `#${root.dataset.kf}-i-${name}`);
+    svg.appendChild(document.createElementNS(SVG, 'use')).setAttribute('href', `#${root.dataset.yf}-i-${name}`);
     return svg;
   };
-  const edgesOf = (root) => [...root.querySelectorAll('template.kf-edge')];
-  const markOf = (graph, from, to) => graph.querySelector(`.kf-mark[data-from="${from}"][data-to="${to}"]`);
+  const edgesOf = (root) => [...root.querySelectorAll('template.yf-edge')];
+  const markOf = (graph, from, to) => graph.querySelector(`.yf-mark[data-from="${from}"][data-to="${to}"]`);
 
   const highlight = (graph, card) => {
     if (rootOf(graph).dataset.highlight === 'off') return;
@@ -46,47 +46,47 @@
     state.get(graph).shown = card;
     graph.classList.toggle('has-hl', on);
     const touches = (el) => on && (el.dataset.from === card || el.dataset.to === card);
-    graph.querySelectorAll('.kf-edges path, .kf-mark').forEach((el) => el.classList.toggle('hl', touches(el)));
-    graph.querySelectorAll('.kf-port').forEach((el) => el.classList.toggle('hl', on && el.dataset.card === card));
-    graph.querySelectorAll('.kf-card').forEach((el) => el.classList.toggle('is-hl', on && el.dataset.card === card));
+    graph.querySelectorAll('.yf-edges path, .yf-mark').forEach((el) => el.classList.toggle('hl', touches(el)));
+    graph.querySelectorAll('.yf-port').forEach((el) => el.classList.toggle('hl', on && el.dataset.card === card));
+    graph.querySelectorAll('.yf-card').forEach((el) => el.classList.toggle('is-hl', on && el.dataset.card === card));
   };
 
   const hint = (figure) => {
-    const view = figure.querySelector('.kf-view');
+    const view = figure.querySelector('.yf-view');
     const over = view.scrollWidth > view.clientWidth + 2;
     figure.classList.toggle('can-right', over && view.scrollLeft + view.clientWidth < view.scrollWidth - 2);
     figure.classList.toggle('can-left', over && view.scrollLeft > 2);
-    figure.querySelector('.kf-more').hidden = !over;
+    figure.querySelector('.yf-more').hidden = !over;
   };
 
   const applyZoom = (graph) => {
     const { scale } = state.get(graph);
-    const figure = graph.closest('.kf-figure');
+    const figure = graph.closest('.yf-figure');
     const wrapper = graph.parentElement;
     const stacked = getComputedStyle(graph).display === 'block';
     graph.style.transform = stacked ? '' : `scale(${scale})`;
     wrapper.style.width = stacked ? '' : `${graph.offsetWidth * scale}px`;
     wrapper.style.height = stacked ? '' : `${graph.offsetHeight * scale}px`;
-    const percent = figure.querySelector('.kf-pct');
+    const percent = figure.querySelector('.yf-pct');
     if (percent) percent.textContent = `${Math.round(scale * 100)}%`;
     hint(figure);
   };
 
   const draw = (graph) => {
     const root = rootOf(graph);
-    const svg = graph.querySelector('.kf-edges');
+    const svg = graph.querySelector('.yf-edges');
     svg.replaceChildren();
     /* the size of the last drawing would otherwise count as content of the graph */
     svg.removeAttribute('width');
     svg.removeAttribute('height');
     /* a redraw must not take the focus from a marker */
-    const focused = document.activeElement && document.activeElement.closest('.kf-mark');
+    const focused = document.activeElement && document.activeElement.closest('.yf-mark');
     const held = focused && graph.contains(focused) ? focused.dataset : null;
-    graph.querySelectorAll('.kf-mark').forEach((mark) => mark.remove());
+    graph.querySelectorAll('.yf-mark').forEach((mark) => mark.remove());
     graph.style.paddingBottom = '';
     if (getComputedStyle(graph).display === 'block') { applyZoom(graph); return; }
     const data = state.get(graph);
-    const column = (number) => Number(graph.querySelector(`.kf-card[data-card="${number}"]`).dataset.col);
+    const column = (number) => Number(graph.querySelector(`.yf-card[data-card="${number}"]`).dataset.col);
     const edges = edgesOf(root).map((template, at) => ({ ...template.dataset, at, a: column(template.dataset.from), b: column(template.dataset.to) }));
     /* edges that skip a column run above the cards; two share a lane when their columns do not
        overlap, unless each is to have its own */
@@ -99,7 +99,7 @@
       e.lane = at;
     });
     const size = (name) => parseFloat(getComputedStyle(graph).getPropertyValue(name)) || 0;
-    graph.style.setProperty('--kf-pad', `${12 + lanes.length * size('--kf-lane')}px`);
+    graph.style.setProperty('--yf-pad', `${12 + lanes.length * size('--yf-lane')}px`);
     const box = graph.getBoundingClientRect();
     const rectOf = (el) => {
       const r = el.getBoundingClientRect();
@@ -107,7 +107,7 @@
         t: (r.top - box.top) / data.scale, b: (r.bottom - box.top) / data.scale };
     };
     const cards = {};
-    graph.querySelectorAll('.kf-card').forEach((card) => {
+    graph.querySelectorAll('.yf-card').forEach((card) => {
       const r = rectOf(card);
       cards[card.dataset.card] = { ...r, y: r.t + 20, y2: r.t + 44, col: Number(card.dataset.col) };
     });
@@ -138,20 +138,20 @@
       let d;
       if (edge.lane === undefined) d = curve(from.r, from.y, to.l, to.y);
       else {
-        const lane = top - size('--kf-lane-first') - edge.lane * size('--kf-lane');
+        const lane = top - size('--yf-lane-first') - edge.lane * size('--yf-lane');
         d = detour({ x: from.r, y: from.y }, { x: to.l, y: to.y },
           from.r + slot(edge.a), to.l - gap + slot(edge.b - 1), lane);
       }
-      const path = add('path', { d, class: `kf-${edge.line}${edge.uncertain !== undefined && !edge.icon ? ' kf-is-uncertain' : ''}`, 'data-from': edge.from, 'data-to': edge.to });
+      const path = add('path', { d, class: `yf-${edge.line}${edge.uncertain !== undefined && !edge.icon ? ' yf-is-uncertain' : ''}`, 'data-from': edge.from, 'data-to': edge.to });
       add('circle', { cx: from.r, cy: from.y, r: 3 });
       add('circle', { cx: to.l, cy: to.y, r: 3 });
       if (!edge.icon) return;
       const large = edge.large !== undefined;
-      const spot = spotOn(path, size(large ? '--kf-marker-large' : '--kf-marker'), placed);
+      const spot = spotOn(path, size(large ? '--yf-marker-large' : '--yf-marker'), placed);
       placed.push(spot);
       const mark = document.createElement('button');
       mark.type = 'button';
-      mark.className = `kf-mark${large ? ' kf-large' : ''}${edge.uncertain !== undefined ? ' kf-is-uncertain' : ''}`;
+      mark.className = `yf-mark${large ? ' yf-large' : ''}${edge.uncertain !== undefined ? ' yf-is-uncertain' : ''}`;
       mark.appendChild(icon(root, edge.icon));
       mark.style.left = `${spot.x}px`;
       mark.style.top = `${spot.y}px`;
@@ -165,11 +165,11 @@
     });
 
     /* ports: a curve from the first or last column, else a lane below the cards */
-    const ports = [...graph.querySelectorAll('.kf-port')];
+    const ports = [...graph.querySelectorAll('.yf-port')];
     const columns = Object.values(cards).map((c) => c.col);
     const last = Math.max(...columns);
-    const lowest = Math.max(0, ...[...graph.querySelectorAll('.kf-card, .kf-port')].map((el) => rectOf(el).b));
-    const bottom = lowest + size('--kf-port-lane');
+    const lowest = Math.max(0, ...[...graph.querySelectorAll('.yf-card, .yf-port')].map((el) => rectOf(el).b));
+    const bottom = lowest + size('--yf-port-lane');
     const taken = {};
     const next = (key) => { taken[key] = (taken[key] || 0) + 1; return taken[key]; };
     let below = 0;
@@ -188,7 +188,7 @@
       if (out && card.col === last) d = curve(card.r, card.y2, at.l, y);
       else if (!out && card.col === 0) d = curve(at.r, y, card.l, card.y2);
       else {
-        const lane = bottom + below * size('--kf-port-lane');
+        const lane = bottom + below * size('--yf-port-lane');
         below += 1;
         const start = out ? { x: card.r, y: card.y2 } : { x: at.r, y };
         const end = out ? { x: at.l, y } : { x: card.l, y: card.y2 };
@@ -198,10 +198,10 @@
         const second = out ? at.l - 10 - below * away : card.l - beside;
         d = detour(start, end, first, second, lane);
       }
-      add('path', { d, class: 'kf-port-line', 'data-from': out ? port.dataset.card : 'port', 'data-to': out ? 'port' : port.dataset.card });
+      add('path', { d, class: 'yf-port-line', 'data-from': out ? port.dataset.card : 'port', 'data-to': out ? 'port' : port.dataset.card });
     });
     const height = graph.scrollHeight;
-    const needed = below ? bottom + below * size('--kf-port-lane') + 8 : height;
+    const needed = below ? bottom + below * size('--yf-port-lane') + 8 : height;
     if (needed > height) graph.style.paddingBottom = `${(parseFloat(style.paddingBottom) || 0) + needed - height}px`;
     svg.setAttribute('width', graph.scrollWidth);
     svg.setAttribute('height', graph.scrollHeight);
@@ -222,12 +222,12 @@
   };
 
   const zoom = (control) => {
-    const figure = control.closest('.kf-figure');
-    const graph = figure.querySelector('.kf-graph');
+    const figure = control.closest('.yf-figure');
+    const graph = figure.querySelector('.yf-graph');
     const { scale } = state.get(graph);
-    if (control.dataset.kfZoom === 'in') return setScale(graph, scale + 0.1);
-    if (control.dataset.kfZoom === 'out') return setScale(graph, scale - 0.1);
-    const view = figure.querySelector('.kf-view');
+    if (control.dataset.yfZoom === 'in') return setScale(graph, scale + 0.1);
+    if (control.dataset.yfZoom === 'out') return setScale(graph, scale - 0.1);
+    const view = figure.querySelector('.yf-view');
     const style = getComputedStyle(view);
     const room = view.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     return setScale(graph, Math.min(1, room / graph.offsetWidth));
@@ -237,7 +237,7 @@
   let owner = null; // the figure of the open popover
   let openedAt = 0; // where the graph was scrolled to when the popover opened
   function close(focus) {
-    document.querySelectorAll('.kf-pop').forEach((pop) => { pop.hidden = true; pop.replaceChildren(); });
+    document.querySelectorAll('.yf-pop').forEach((pop) => { pop.hidden = true; pop.replaceChildren(); });
     if (trigger) {
       trigger.setAttribute('aria-expanded', 'false');
       if (focus) trigger.focus({ preventScroll: true });
@@ -248,15 +248,15 @@
   /* the content is rendered with the page, and only copied here */
   const open = (control) => {
     const root = rootOf(control);
-    const figure = control.closest('.kf-figure');
-    const pop = figure.querySelector('.kf-pop');
+    const figure = control.closest('.yf-figure');
+    const pop = figure.querySelector('.yf-pop');
     const template = control.dataset.port === undefined
       ? edgesOf(root)[control.dataset.edge]
-      : root.querySelector(`template.kf-port-data[data-port="${control.dataset.port}"]`);
+      : root.querySelector(`template.yf-port-data[data-port="${control.dataset.port}"]`);
     close(false);
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'kf-btn kf-close';
+    button.className = 'yf-btn yf-close';
     button.setAttribute('aria-label', 'Close');
     button.appendChild(icon(root, 'close'));
     button.addEventListener('click', () => close(true));
@@ -276,71 +276,71 @@
     pop.style.top = `${top}px`;
     trigger = control;
     owner = figure;
-    openedAt = figure.querySelector('.kf-view').scrollLeft;
+    openedAt = figure.querySelector('.yf-view').scrollLeft;
     control.setAttribute('aria-expanded', 'true');
     button.focus();
   };
 
   const setOpen = (head, on) => {
     head.setAttribute('aria-expanded', String(on));
-    head.closest('.kf-card').classList.toggle('is-open', on);
-    head.closest('.kf-card').querySelector('.kf-steps').hidden = !on;
+    head.closest('.yf-card').classList.toggle('is-open', on);
+    head.closest('.yf-card').querySelector('.yf-steps').hidden = !on;
   };
 
-  document.querySelectorAll('[data-kf]').forEach((root) => {
+  document.querySelectorAll('[data-yf]').forEach((root) => {
     if (root.classList.contains('is-drawn')) return;
-    const graph = root.querySelector('.kf-graph');
+    const graph = root.querySelector('.yf-graph');
     state.set(graph, { scale: 1, pinned: null, shown: null });
-    const heads = [...graph.querySelectorAll('button.kf-head')];
-    const all = root.querySelector('[data-kf-all]');
+    const heads = [...graph.querySelectorAll('button.yf-head')];
+    const all = root.querySelector('[data-yf-all]');
     const sync = () => {
       if (all) all.textContent = heads.every((h) => h.getAttribute('aria-expanded') === 'true') ? 'Collapse all' : 'Expand all';
     };
     if (all) all.hidden = false;
-    graph.querySelectorAll('.kf-card[data-closed] button.kf-head').forEach((head) => setOpen(head, false));
+    graph.querySelectorAll('.yf-card[data-closed] button.yf-head').forEach((head) => setOpen(head, false));
     sync();
     /* shown by the markup, so that they can be read without the script */
-    graph.querySelectorAll('button.kf-expand').forEach((tag) => {
+    graph.querySelectorAll('button.yf-expand').forEach((tag) => {
       document.getElementById(tag.getAttribute('aria-controls')).hidden = true;
     });
     /* from here on the lines say what the cards otherwise say in words */
     root.classList.add('is-drawn');
-    root.querySelectorAll('.kf-zoom-tools, .kf-legend .kf-drawn').forEach((el) => { el.hidden = false; });
+    root.querySelectorAll('.yf-zoom-tools, .yf-legend .yf-drawn').forEach((el) => { el.hidden = false; });
     root.addEventListener('click', (event) => {
-      const head = event.target.closest('.kf-head');
-      const control = event.target.closest('[data-kf-zoom]');
-      const mark = event.target.closest('button.kf-mark, button.kf-port');
-      const expand = event.target.closest('button.kf-expand');
+      const head = event.target.closest('.yf-head');
+      const control = event.target.closest('[data-yf-zoom]');
+      const mark = event.target.closest('button.yf-mark, button.yf-port');
+      const expand = event.target.closest('button.yf-expand');
       if (control) zoom(control);
       else if (mark) { if (trigger === mark) close(true); else open(mark); }
       else if (expand) {
         const on = expand.getAttribute('aria-expanded') !== 'true';
         expand.setAttribute('aria-expanded', String(on));
         document.getElementById(expand.getAttribute('aria-controls')).hidden = !on;
-      } else if (all && event.target.closest('[data-kf-all]')) {
+      } else if (all && event.target.closest('[data-yf-all]')) {
         const on = all.textContent === 'Expand all';
         heads.forEach((h) => setOpen(h, on));
         sync();
       } else if (head) {
         if (head.hasAttribute('aria-controls')) setOpen(head, head.getAttribute('aria-expanded') !== 'true');
-        const card = head.closest('.kf-card').dataset.card;
+        const card = head.closest('.yf-card').dataset.card;
         const data = state.get(graph);
         data.pinned = data.pinned === card ? null : card;
         highlight(graph, data.pinned);
         sync();
       }
     });
-    graph.addEventListener('mouseover', (e) => { const card = e.target.closest('.kf-card'); if (card) highlight(graph, card.dataset.card); });
+    graph.addEventListener('mouseover', (e) => { const card = e.target.closest('.yf-card'); if (card) highlight(graph, card.dataset.card); });
     graph.addEventListener('mouseleave', () => highlight(graph, state.get(graph).pinned));
-    graph.addEventListener('focusin', (e) => { const card = e.target.closest('.kf-card'); if (card) highlight(graph, card.dataset.card); });
+    graph.addEventListener('focusin', (e) => { const card = e.target.closest('.yf-card'); if (card) highlight(graph, card.dataset.card); });
     graph.addEventListener('focusout', (e) => {
       if (!graph.contains(e.relatedTarget)) highlight(graph, state.get(graph).pinned);
     });
-    const view = root.querySelector('.kf-view');
+    const view = root.querySelector('.yf-view');
     view.addEventListener('scroll', () => {
-      hint(graph.closest('.kf-figure'));
+      hint(graph.closest('.yf-figure'));
       if (trigger && graph.contains(trigger) && view.scrollLeft !== openedAt) {
-        close(root.querySelector('.kf-pop').contains(document.activeElement));
+        close(root.querySelector('.yf-pop').contains(document.activeElement));
       }
     }, { passive: true });
     draw(graph);
@@ -352,6 +352,6 @@
 
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && trigger) close(true); });
   document.addEventListener('click', (event) => {
-    if (trigger && !event.target.closest('.kf-pop, button.kf-mark, button.kf-port')) close(false);
+    if (trigger && !event.target.closest('.yf-pop, button.yf-mark, button.yf-port')) close(false);
   });
 })();

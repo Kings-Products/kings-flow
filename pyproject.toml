@@ -3,7 +3,7 @@ requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
-name = "kings-flow"
+name = "yaml2flow"
 dynamic = ["version"]
 description = "Draws a flow of cards as a self-contained HTML page, from a YAML file or from Python."
 readme = "README.md"
@@ -31,12 +31,12 @@ dependencies = [
 docs = ["zensical==0.1.7"]
 
 [project.urls]
-Documentation = "https://kings-products.github.io/kings-flow/"
-Repository = "https://github.com/Kings-Products/kings-flow"
-Issues = "https://github.com/Kings-Products/kings-flow/issues"
+Documentation = "https://kings-products.github.io/yaml2flow/"
+Repository = "https://github.com/Kings-Products/yaml2flow"
+Issues = "https://github.com/Kings-Products/yaml2flow/issues"
 
 [project.scripts]
-kings-flow = "kings_flow.cli:main"
+yaml2flow = "yaml2flow.cli:main"
 
 [tool.hatch.version]
 source = "vcs"
@@ -46,7 +46,7 @@ source = "vcs"
 git_describe_command = ["git", "describe", "--dirty", "--tags", "--long", "--match", "[0-9]*.[0-9]*.[0-9]*", "--exclude", "*-*"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/kings_flow"]
+packages = ["src/yaml2flow"]
 
 [tool.ruff]
 line-length = 100

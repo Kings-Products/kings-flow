@@ -13,8 +13,8 @@ from docs.checks import (
 )
 from docs.wiki import Anchor, Page
 
-from kings_flow import Labels
 from support import TreeCase
+from yaml2flow import Labels
 
 PAGE = Page("Evals", "Evals", "Features", "features/evals.md")
 SOURCE = "# Evals\n\n## The rules\n\nEach case holds a prompt and its graders.\n"

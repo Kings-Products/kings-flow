@@ -2,9 +2,9 @@ import os
 import unittest
 from pathlib import Path
 
-from kings_flow import FlowError, LineStyle, PortSide, Tone, read_flow
-from kings_flow._reader import MAX_FILE_BYTES
 from support import FolderCase
+from yaml2flow import FlowError, LineStyle, PortSide, Tone, read_flow
+from yaml2flow._reader import MAX_FILE_BYTES
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
 

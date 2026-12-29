@@ -5,7 +5,8 @@ from itertools import pairwise
 from pathlib import Path
 
 from chrome import find_chrome, needs_chrome, run_page
-from kings_flow import (
+from support import FolderCase
+from yaml2flow import (
     Card,
     Detail,
     Edge,
@@ -24,44 +25,43 @@ from kings_flow import (
     script,
     stylesheet,
 )
-from support import FolderCase
 
 CHROME = find_chrome()
 EXAMPLES = Path(__file__).parent.parent / "examples"
 
 DRAWING = """
-const graph = document.querySelector('.kf-graph');
-out.paths = graph.querySelectorAll('.kf-edges path').length;
-const marks = [...graph.querySelectorAll('button.kf-mark')];
+const graph = document.querySelector('.yf-graph');
+out.paths = graph.querySelectorAll('.yf-edges path').length;
+const marks = [...graph.querySelectorAll('button.yf-mark')];
 out.marks = marks.map((mark) => mark.getAttribute('aria-label'));
 marks[0].click();
-const pop = document.querySelector('.kf-pop');
+const pop = document.querySelector('.yf-pop');
 out.pop = [pop.hidden, pop.querySelector('li').textContent.trim()];
 document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 out.closed = [pop.hidden, document.activeElement === marks[0]];
-const head = graph.querySelector('button.kf-head');
+const head = graph.querySelector('button.yf-head');
 const steps = document.getElementById(head.getAttribute('aria-controls'));
-const all = document.querySelector('[data-kf-all]');
+const all = document.querySelector('[data-yf-all]');
 head.click();
 out.shut = [head.getAttribute('aria-expanded'), steps.hidden, all.textContent];
 out.highlight = graph.classList.contains('has-hl');
 all.click();
 out.again = [steps.hidden, all.textContent];
-document.querySelector('[data-kf-zoom=in]').click();
-graph.querySelector('button.kf-mark').click();
-const before = graph.querySelector('button.kf-mark');
-graph.querySelector('.kf-card').style.paddingBottom = '40px';
+document.querySelector('[data-yf-zoom=in]').click();
+graph.querySelector('button.yf-mark').click();
+const before = graph.querySelector('button.yf-mark');
+graph.querySelector('.yf-card').style.paddingBottom = '40px';
 await wait(300);
 out.redrawn = !before.isConnected;
-out.held = graph.querySelector('button.kf-mark').getAttribute('aria-expanded');
-out.zoom = [document.querySelector('.kf-pct').textContent, graph.style.transform];
+out.held = graph.querySelector('button.yf-mark').getAttribute('aria-expanded');
+out.zoom = [document.querySelector('.yf-pct').textContent, graph.style.transform];
 """
 GENERIC = """
-const graph = document.querySelector('.kf-graph');
+const graph = document.querySelector('.yf-graph');
 const box = graph.getBoundingClientRect();
-const paths = [...graph.querySelectorAll('.kf-edges path')];
+const paths = [...graph.querySelectorAll('.yf-edges path')];
 const count = (name) => paths.filter((p) => p.classList.contains(name)).length;
-out.lines = [count('kf-solid'), count('kf-dotted'), count('kf-port-line')];
+out.lines = [count('yf-solid'), count('yf-dotted'), count('yf-port-line')];
 const inside = (rect) => paths.some((path) => {
   for (let at = 4; at < path.getTotalLength() - 4; at += 2) {
     const p = path.getPointAtLength(at);
@@ -70,47 +70,47 @@ const inside = (rect) => paths.some((path) => {
   }
   return false;
 });
-out.behind = [...graph.querySelectorAll('.kf-card, .kf-port')].filter((e) => inside(e.getBoundingClientRect())).length;
+out.behind = [...graph.querySelectorAll('.yf-card, .yf-port')].filter((e) => inside(e.getBoundingClientRect())).length;
 out.lowest = Math.max(...paths.map((p) => p.getBBox().y + p.getBBox().height)) <= graph.offsetHeight;
-document.querySelector('[data-kf-all]').click();
+document.querySelector('[data-yf-all]').click();
 await wait(300);
-out.redrawn = Math.max(...[...graph.querySelectorAll('.kf-edges path')].map((p) => p.getBBox().y + p.getBBox().height)) <= graph.offsetHeight;
-document.querySelector('[data-kf-all]').click();
+out.redrawn = Math.max(...[...graph.querySelectorAll('.yf-edges path')].map((p) => p.getBBox().y + p.getBBox().height)) <= graph.offsetHeight;
+document.querySelector('[data-yf-all]').click();
 await wait(300);
-out.large = graph.querySelectorAll('.kf-mark.kf-large').length;
-out.uncertain = graph.querySelectorAll('.kf-mark.kf-is-uncertain').length;
-const port = graph.querySelector('.kf-port');
+out.large = graph.querySelectorAll('.yf-mark.yf-large').length;
+out.uncertain = graph.querySelectorAll('.yf-mark.yf-is-uncertain').length;
+const port = graph.querySelector('.yf-port');
 port.click();
-const pop = document.querySelector('.kf-pop');
+const pop = document.querySelector('.yf-pop');
 out.port = [pop.hidden, pop.querySelector('h3').textContent, port.getAttribute('aria-expanded')];
 port.click();
 out.shut = pop.hidden;
-const expand = graph.querySelector('button.kf-expand');
-document.querySelector('[data-kf-all]').click();
+const expand = graph.querySelector('button.yf-expand');
+document.querySelector('[data-yf-all]').click();
 expand.click();
 out.expand = [expand.getAttribute('aria-expanded'), document.getElementById(expand.getAttribute('aria-controls')).hidden];
 """
 NARROW = """
-const graph = document.querySelector('.kf-graph');
+const graph = document.querySelector('.yf-graph');
 const shown = (s) => getComputedStyle(document.querySelector(s)).display;
-out.graph = shown('.kf-graph');
-out.marks = graph.querySelectorAll('.kf-mark').length;
-out.said = shown('.kf-links');
-out.ports = shown('.kf-ports');
+out.graph = shown('.yf-graph');
+out.marks = graph.querySelectorAll('.yf-mark').length;
+out.said = shown('.yf-links');
+out.ports = shown('.yf-ports');
 out.wide = document.documentElement.scrollWidth <= innerWidth;
 """
 OFF = """
-const graph = document.querySelector('.kf-graph');
-graph.querySelector('.kf-head').click();
+const graph = document.querySelector('.yf-graph');
+graph.querySelector('.yf-head').click();
 out.highlight = graph.classList.contains('has-hl');
-out.open = graph.querySelector('button.kf-head').getAttribute('aria-expanded');
-out.tools = document.querySelectorAll('.kf-zoom-tools').length;
+out.open = graph.querySelector('button.yf-head').getAttribute('aria-expanded');
+out.tools = document.querySelectorAll('.yf-zoom-tools').length;
 """
 BEHIND = """
-const graph = document.querySelector('.kf-graph');
+const graph = document.querySelector('.yf-graph');
 const box = graph.getBoundingClientRect();
-const paths = [...graph.querySelectorAll('.kf-edges path')];
-out.hits = [...graph.querySelectorAll('.kf-card, .kf-port')].filter((element) => {
+const paths = [...graph.querySelectorAll('.yf-edges path')];
+out.hits = [...graph.querySelectorAll('.yf-card, .yf-port')].filter((element) => {
   const r = element.getBoundingClientRect();
   return paths.some((path) => {
     for (let at = 6; at < path.getTotalLength() - 6; at += 2) {
@@ -123,44 +123,44 @@ out.hits = [...graph.querySelectorAll('.kf-card, .kf-port')].filter((element) =>
 }).length;
 """
 FOCUS = """
-document.querySelector('button.kf-mark').focus();
-document.querySelector('.kf-card').style.paddingBottom = '30px';
+document.querySelector('button.yf-mark').focus();
+document.querySelector('.yf-card').style.paddingBottom = '30px';
 await wait(300);
-out.focus = document.activeElement.classList.contains('kf-mark');
+out.focus = document.activeElement.classList.contains('yf-mark');
 """
-TOP = "out.top = getComputedStyle(document.querySelector('.kf-graph')).paddingTop;"
+TOP = "out.top = getComputedStyle(document.querySelector('.yf-graph')).paddingTop;"
 TWO = """
-const roots = [...document.querySelectorAll('.kf')];
+const roots = [...document.querySelectorAll('.yf')];
 const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
 out.repeated = ids.length - new Set(ids).size;
-const marks = roots.map((root) => root.querySelector('button.kf-mark'));
-const pops = roots.map((root) => root.querySelector('.kf-pop'));
+const marks = roots.map((root) => root.querySelector('button.yf-mark'));
+const pops = roots.map((root) => root.querySelector('.yf-pop'));
 marks[0].click();
 marks[1].click();
 out.one = pops.map((pop) => pop.hidden);
-out.word = pops[1].querySelector('.kf-word').textContent;
-pops[1].querySelector('.kf-close').click();
+out.word = pops[1].querySelector('.yf-word').textContent;
+pops[1].querySelector('.yf-close').click();
 out.closed = [pops[1].hidden, document.activeElement === marks[1]];
 marks[0].click();
 document.body.click();
 out.outside = pops[0].hidden;
-roots[1].querySelector('[data-kf-zoom=in]').click();
-out.zoom = roots.map((root) => root.querySelector('.kf-pct').textContent);
+roots[1].querySelector('[data-yf-zoom=in]').click();
+out.zoom = roots.map((root) => root.querySelector('.yf-pct').textContent);
 """
 TAGS = """
-const card = document.querySelector('.kf-card').getBoundingClientRect();
-out.inside = [...document.querySelectorAll('.kf-card .kf-tag')].every((t) => t.getBoundingClientRect().right <= card.right);
+const card = document.querySelector('.yf-card').getBoundingClientRect();
+out.inside = [...document.querySelectorAll('.yf-card .yf-tag')].every((t) => t.getBoundingClientRect().right <= card.right);
 out.wide = document.documentElement.scrollWidth <= innerWidth;
-out.expr = [...document.querySelectorAll('.kf-graph .kf-expr')].map((e) => e.hidden);
+out.expr = [...document.querySelectorAll('.yf-graph .yf-expr')].map((e) => e.hidden);
 """
 BELOW = """
-const port = document.querySelector('.kf-port');
+const port = document.querySelector('.yf-port');
 port.click();
-out.above = document.querySelector('.kf-pop').getBoundingClientRect().bottom <= port.getBoundingClientRect().top;
+out.above = document.querySelector('.yf-pop').getBoundingClientRect().bottom <= port.getBoundingClientRect().top;
 """
 STACKED = """
-out.legend = [...document.querySelectorAll('.kf-legend .kf-drawn')].map((e) => getComputedStyle(e).display);
-const button = document.querySelector('[data-kf-all]');
+out.legend = [...document.querySelectorAll('.yf-legend .yf-drawn')].map((e) => getComputedStyle(e).display);
+const button = document.querySelector('[data-yf-all]');
 out.full = button.offsetWidth === button.parentElement.offsetWidth;
 """
 
@@ -314,7 +314,7 @@ class ScriptTest(FolderCase):
     def test_narrow_legend_and_button_follow_their_tokens(self):
         flow = Flow((Card("a", "A", steps=(Step("s"),)), Card("b", "B")), (Edge("a", "b"),))
         path = self.folder / "page.html"
-        tokens = "<style>:root { --kf-narrow-drawn: inline-flex; --kf-narrow-btn: 100%; }</style>"
+        tokens = "<style>:root { --yf-narrow-drawn: inline-flex; --yf-narrow-btn: 100%; }</style>"
         path.write_text(page(flow).replace("</head>", f"{tokens}</head>"), encoding="utf-8")
 
         out = run_page(CHROME, path, STACKED, width=500)
@@ -326,8 +326,8 @@ class ScriptTest(FolderCase):
         css = stylesheet()
         printed = css[css.index("@media print") :]
 
-        self.assertIn(".kf-graph .kf-expr[hidden] { display: block !important; }", printed)
-        self.assertIn(".kf-edges", printed)
+        self.assertIn(".yf-graph .yf-expr[hidden] { display: block !important; }", printed)
+        self.assertIn(".yf-edges", printed)
 
 
 if __name__ == "__main__":

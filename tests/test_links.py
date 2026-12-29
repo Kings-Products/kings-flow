@@ -1,6 +1,6 @@
 import unittest
 
-from kings_flow._links import safe_href
+from yaml2flow._links import safe_href
 
 
 class SafeHrefTest(unittest.TestCase):

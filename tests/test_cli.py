@@ -2,8 +2,8 @@ import contextlib
 import io
 import unittest
 
-from kings_flow.cli import main
 from support import FolderCase
+from yaml2flow.cli import main
 
 
 class CliTest(FolderCase):
@@ -50,7 +50,7 @@ class CliTest(FolderCase):
         code, errors = self.run_cli("build", source, "-o", self.folder / "no" / "o.html")
 
         self.assertEqual(code, 1)
-        self.assertIn("kings-flow:", errors)
+        self.assertIn("yaml2flow:", errors)
 
 
 if __name__ == "__main__":

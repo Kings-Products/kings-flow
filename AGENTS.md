@@ -1,7 +1,7 @@
-# Kings Flow
+# yaml2flow
 
-Python library and CLI (`kings-flow`) that draws a flow of cards as self-contained HTML. Package
-`kings_flow` under `src/`. It never calls a model nor the network.
+Python library and CLI (`yaml2flow`) that draws a flow of cards as self-contained HTML. Package
+`yaml2flow` under `src/`. It never calls a model nor the network.
 
 ## Layout
 
@@ -19,7 +19,7 @@ Python library and CLI (`kings-flow`) that draws a flow of cards as self-contain
 | `templates/`, `static/` | The markup, and the style sheet and script that draw on it |
 
 A leading underscore marks a module that is not public API. `tests/test_<module>.py` covers
-`src/kings_flow/[_]<module>.py`.
+`src/yaml2flow/[_]<module>.py`.
 
 ## Design rules
 
@@ -30,8 +30,8 @@ A leading underscore marks a module that is not public API. `tests/test_<module>
   `Flow.icons` is the only trusted input, and no file can give it.
 - A flow file is untrusted: limits, no implicit types, no code. The first problem is an error that
   names the file and the key; the command exits with 2.
-- Colours, fonts and sizes are `--kf-*` properties declared with no specificity, so a host page
-  overrides them. The sheet styles nothing outside `.kf` and `.kf-list`.
+- Colours, fonts and sizes are `--yf-*` properties declared with no specificity, so a host page
+  overrides them. The sheet styles nothing outside `.yf` and `.yf-list`.
 - Output is deterministic.
 
 ## Code standards
@@ -73,7 +73,7 @@ change goes in the wiki branch `pr-<number>` of its pull request.
 | `site-publish.yml` | Publishes the documentation on GitHub Pages; called by the release, or run by hand from `main` |
 | `wiki-sync.yml` | Publishes the wiki branch of a merged PR |
 
-PyPI trusts `main.yml` and the `pypi` environment (trusted publishing, project `kings-flow`): renaming
+PyPI trusts `main.yml` and the `pypi` environment (trusted publishing, project `yaml2flow`): renaming
 either one breaks publishing. `README.md` is also the PyPI page, so its links are absolute.
 
 ## Commands

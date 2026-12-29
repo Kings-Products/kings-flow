@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 from urllib.parse import urljoin
 
-from kings_flow import _reader
-from kings_flow.cli import build_parser
+from yaml2flow import _reader
+from yaml2flow.cli import build_parser
 
 from . import DocsError
 from .wiki import Anchor, Page

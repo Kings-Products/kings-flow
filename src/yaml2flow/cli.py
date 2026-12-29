@@ -1,4 +1,4 @@
-"""Command line entry point of Kings Flow."""
+"""Command line entry point of yaml2flow."""
 
 import argparse
 import sys
@@ -16,7 +16,7 @@ WRITE_ERROR_EXIT_CODE = 1
 def build_parser() -> argparse.ArgumentParser:
     """Build the parser with its `build` subcommand."""
     parser = argparse.ArgumentParser(
-        prog="kings-flow", description="Draws a flow of cards as a self-contained HTML page."
+        prog="yaml2flow", description="Draws a flow of cards as a self-contained HTML page."
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subcommands = parser.add_subparsers(dest="command", required=True)
@@ -32,14 +32,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         flow = read_flow(args.file)
     except FlowError as error:
-        print(f"kings-flow: {error}", file=sys.stderr)
+        print(f"yaml2flow: {error}", file=sys.stderr)
         return USAGE_EXIT_CODE
     if args.output.resolve() == args.file.resolve():
-        print("kings-flow: the output would overwrite the flow file", file=sys.stderr)
+        print("yaml2flow: the output would overwrite the flow file", file=sys.stderr)
         return USAGE_EXIT_CODE
     try:
         args.output.write_text(page(flow), encoding="utf-8")
     except OSError as error:
-        print(f"kings-flow: {args.output}: {error.strerror}", file=sys.stderr)
+        print(f"yaml2flow: {args.output}: {error.strerror}", file=sys.stderr)
         return WRITE_ERROR_EXIT_CODE
     return 0

@@ -37,7 +37,7 @@ jobs:
       id-token: write
     environment:
       name: pypi
-      url: https://pypi.org/project/kings-flow/${{ needs.release.outputs.version }}/
+      url: https://pypi.org/project/yaml2flow/${{ needs.release.outputs.version }}/
     concurrency:
       group: pypi-deploy-${{ needs.release.outputs.version }}
       cancel-in-progress: false

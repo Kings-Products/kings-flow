@@ -1,5 +1,5 @@
 name: Feature request
-description: Something Kings Flow could do.
+description: Something yaml2flow could do.
 labels: [enhancement]
 body:
   - type: textarea

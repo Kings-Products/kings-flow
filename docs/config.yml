@@ -1,9 +1,9 @@
 # Theme of the documentation site. `python -m docs` adds `docs_dir`, `site_dir`, `nav` and `plugins`.
-site_name: Kings Flow
+site_name: yaml2flow
 site_description: Draws a flow of cards as a self-contained HTML page, from a YAML file or from Python.
-site_url: https://kings-products.github.io/kings-flow/
-repo_url: https://github.com/Kings-Products/kings-flow
-repo_name: Kings-Products/kings-flow
+site_url: https://kings-products.github.io/yaml2flow/
+repo_url: https://github.com/Kings-Products/yaml2flow
+repo_name: Kings-Products/yaml2flow
 
 theme:
   custom_dir: theme

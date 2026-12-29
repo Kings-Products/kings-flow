@@ -14,7 +14,7 @@ from pathlib import Path
 from . import DocsError, checks
 from .wiki import Anchor, Page, convert, describe, llms_sections, navigation, read_sidebar
 
-WIKI_URL = "https://github.com/Kings-Products/kings-flow.wiki.git"
+WIKI_URL = "https://github.com/Kings-Products/yaml2flow.wiki.git"
 
 _DOCS = Path(__file__).resolve().parent
 _ROOT = _DOCS.parent

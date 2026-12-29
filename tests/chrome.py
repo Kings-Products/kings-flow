@@ -100,7 +100,7 @@ def _headless(chrome: str, page: Path, *flags: str) -> subprocess.CompletedProce
     Its exit code says nothing about the page: on a loaded machine Chrome can write the whole
     result and then exit with an error because closing took too long. Callers look for the result.
     """
-    with tempfile.TemporaryDirectory(prefix="kings-flow-chrome-") as profile:
+    with tempfile.TemporaryDirectory(prefix="yaml2flow-chrome-") as profile:
         command = [
             chrome,
             "--headless=new",
