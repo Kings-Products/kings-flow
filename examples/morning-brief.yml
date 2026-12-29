@@ -1,0 +1,36 @@
+name: Morning brief
+description: Gathers the news of the night and sends one page to the team.
+group: Scheduled
+trigger: [every weekday, on demand]
+cards:
+  collect:
+    name: Collect
+    description: Reads the sources
+    passes:
+      pick: new items
+      send: how many sources answered
+    steps:
+      - name: Read the feeds
+        uses: feeds.py
+      - name: Drop what was seen
+        note: compared with the last brief
+  pick:
+    name: Pick
+    description: Keeps what matters
+    needs: [collect]
+    passes: [the chosen items]
+    steps:
+      - Rank the items
+      - name: Check the list
+        waits: you approve it
+  send:
+    name: Send
+    needs: [collect, pick]
+    when: something was chosen
+    optional:
+      reason: it writes to other people
+      default: off
+    steps:
+      - name: Write the page
+      - name: Post it
+        href: https://example.com/brief

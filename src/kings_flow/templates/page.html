@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>{{ flow.name or 'Flow' }}</title>
+<style>{{ stylesheet|safe }}
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+body { margin: 0; background: var(--kf-bg); color: var(--kf-text); font: var(--kf-t-body)/1.6 var(--kf-font); }
+main { max-width: 1480px; margin-inline: auto; padding: var(--kf-s5) var(--kf-s4); overflow-wrap: anywhere; }
+main > h1 { margin: 0 0 var(--kf-s2); line-height: 1.2; }
+main > p { color: var(--kf-soft); margin: 0 0 var(--kf-s2); }
+main > h2 { margin: var(--kf-s5) 0 var(--kf-s3); }
+{% if options.steps %}
+@media (max-width: 752px) { .kf-page-list { display: none; } }
+@media print { .kf-page-list { display: none; } }
+{% endif %}
+</style>
+</head>
+<body>
+<main>
+{% if flow.name %}<h1>{{ flow.name }}</h1>{% endif %}
+{% if flow.description %}<p>{{ flow.description }}</p>{% endif %}
+{% if flow.trigger %}<p><strong>Trigger:</strong> {{ flow.trigger|join(' · ') }}</p>{% endif %}
+{{ rendered.drawing }}
+<section class="kf-page-list"><h2>Cards</h2>
+{{ rendered.listing }}
+</section>
+</main>
+<script>{{ script|safe }}</script>
+</body>
+</html>
