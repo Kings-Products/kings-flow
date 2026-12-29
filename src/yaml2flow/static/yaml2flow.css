@@ -35,6 +35,7 @@
 
 .yf, .yf-list { color: var(--yf-text); font-family: var(--yf-font); line-height: 1.6; text-align: left; overflow-wrap: break-word; }
 .yf { font-size: var(--yf-t-body); container: yf / inline-size; }
+.yf:where([data-stack="viewport"]) { container-type: normal; contain: inline-size; }
 .yf *, .yf *::before, .yf *::after, .yf-list, .yf-list * { box-sizing: border-box; }
 .yf :where(h3, p, ul, ol, dl, dd, figure), .yf-list :where(h3, p, ul, ol) { margin: 0; }
 .yf :where(ul, ol), .yf-list :where(ul, ol) { padding: 0; }
@@ -120,6 +121,7 @@
 .yf .yf-details, .yf .yf-links { padding: var(--yf-s2) var(--yf-s3); border-top: 1px solid var(--yf-line); color: var(--yf-soft); font-size: var(--yf-t-mini); }
 .yf-details strong, .yf-facts strong, .yf-sub strong { color: var(--yf-text); font-weight: 600; }
 .yf-details li > * + *, .yf-facts li > * + *, .yf-sub li > * + *, .yf-links li > * + * { margin-left: .35em; }
+.yf-who, .yf-under { display: block; }
 .yf-block-h { display: block; font-weight: 600; color: var(--yf-soft); }
 .yf-block ul, .yf .yf-block > ul { list-style: none; margin-left: 0; padding: 0; }
 .yf-block > .yf-block-h + ul { margin-left: 0; }
@@ -186,16 +188,38 @@
   .yf-step a { display: inline-block; padding-block: 8px; }
   .yf-step:has(> div > a.yf-label) > .yf-ix { padding-top: 8px; }
 }
+/* the same, decided by the width of the window; paper is left to the print rules */
+@media screen and (max-width: 720px) {
+  :where(.yf[data-stack="viewport"]) .yf-figure { border: 0; background: none; }
+  :where(.yf[data-stack="viewport"]) .yf-figure::before, :where(.yf[data-stack="viewport"]) .yf-figure::after, :where(.yf[data-stack="viewport"]) .yf-zoom-tools, .yf:where([data-stack="viewport"]) p.yf-more, :where(.yf[data-stack="viewport"]) .yf-pop, :where(.yf[data-stack="viewport"]) .yf-edges, :where(.yf[data-stack="viewport"]) .yf-graph .yf-mark, .yf:where([data-stack="viewport"]) .yf-ports { display: none !important; }
+  .yf:where([data-stack="viewport"]) .yf-view { overflow: visible; padding: 0; }
+  :where(.yf[data-stack="viewport"]) .yf-zoom { width: auto !important; height: auto !important; }
+  /* the container keeps the margin of the last card inside, so the graph takes it back */
+  :where(.yf[data-stack="viewport"]) .yf-graph { display: block; width: auto; margin-bottom: calc(-1 * var(--yf-s3)); padding: 0; transform: none !important; }
+  :where(.yf[data-stack="viewport"]) .yf-col { display: contents; }
+  .yf:where([data-stack="viewport"]) .yf-card { width: auto; margin: 0 0 var(--yf-s3); }
+  :where(.yf[data-stack="viewport"]) .yf-card.is-hl { box-shadow: none; }
+  .yf.is-drawn:where([data-stack="viewport"]) .yf-links { display: block; }
+  :where(.yf[data-stack="viewport"]) .yf-legend .yf-drawn:not([hidden]) { display: var(--yf-narrow-drawn, none) !important; }
+  .yf:where([data-stack="viewport"]) .yf-btn { min-height: 40px; }
+  .yf:where([data-stack="viewport"]) .yf-tools .yf-btn { width: var(--yf-narrow-btn, auto); }
+  :where(.yf[data-stack="viewport"]) .yf-step a { display: inline-block; padding-block: 8px; }
+  :where(.yf[data-stack="viewport"]) .yf-step:has(> div > a.yf-label) > .yf-ix { padding-top: 8px; }
+}
 @media print {
-  .yf-figure { border: 0; background: none; }
-  .yf-figure::before, .yf-figure::after, .yf-zoom-tools, .yf p.yf-more, .yf-pop, .yf-tools .yf-btn, .yf-edges, .yf-graph .yf-mark, .yf .yf-ports { display: none !important; }
-  .yf .yf-view { overflow: visible; padding: 0; }
-  .yf-zoom { width: auto !important; height: auto !important; }
-  .yf-graph { display: block; width: auto; padding: 0; transform: none !important; }
-  .yf-col { display: contents; }
-  .yf-card { width: auto; margin-bottom: var(--yf-s3); break-inside: avoid; box-shadow: none; }
-  .yf.is-drawn .yf-links { display: block; }
-  .yf-legend .yf-drawn { display: none !important; }
-  .yf-graph .yf-steps[hidden], .yf-graph .yf-expr[hidden] { display: block !important; }
+  :where(.yf:not([data-print])) .yf-figure { border: 0; background: none; }
+  :where(.yf:not([data-print])) .yf-figure::before, :where(.yf:not([data-print])) .yf-figure::after, :where(.yf:not([data-print])) .yf-zoom-tools, .yf:where(:not([data-print])) p.yf-more, :where(.yf:not([data-print])) .yf-pop, :where(.yf:not([data-print])) .yf-tools .yf-btn, :where(.yf:not([data-print])) .yf-edges, :where(.yf:not([data-print])) .yf-graph .yf-mark, .yf:where(:not([data-print])) .yf-ports { display: none !important; }
+  .yf:where(:not([data-print])) .yf-view { overflow: visible; padding: 0; }
+  :where(.yf:not([data-print])) .yf-zoom { width: auto !important; height: auto !important; }
+  :where(.yf:not([data-print])) .yf-graph { display: block; width: auto; padding: 0; transform: none !important; }
+  :where(.yf:not([data-print])) .yf-col { display: contents; }
+  :where(.yf:not([data-print])) .yf-card { width: auto; margin-bottom: var(--yf-s3); break-inside: avoid; box-shadow: none; }
+  .yf.is-drawn:where(:not([data-print])) .yf-links { display: block; }
+  :where(.yf:not([data-print])) .yf-legend .yf-drawn { display: none !important; }
+  :where(.yf:not([data-print])) .yf-graph .yf-steps[hidden], :where(.yf:not([data-print])) .yf-graph .yf-expr[hidden] { display: block !important; }
+  /* a kept drawing must not turn into a column because the paper is narrower than the screen */
+  .yf:where([data-print]) { container-type: normal; contain: inline-size; }
+  .yf:where([data-print]) .yf-view { overflow: hidden; }
+  :where(.yf[data-print]) .yf-figure::before, :where(.yf[data-print]) .yf-figure::after, :where(.yf[data-print]) .yf-zoom-tools, .yf:where([data-print]) p.yf-more, .yf:where([data-print]) .yf-tools .yf-btn { display: none !important; }
 }
 @media (prefers-reduced-motion: reduce) { .yf * { transition: none !important; } }

@@ -75,7 +75,32 @@ _PORT_KEYS = ("name", "kind", "uncertain", "note", "details")
 _LINE_KEYS = ("text", "icon", "tone", "title", "legend")
 _TAG_KEYS = ("text", "legend", "title", "expands", "sample")
 _KIND_KEYS = ("label", "icon", "large", "word")
-_LABEL_KEYS = tuple(Labels.__slots__)
+# The labels a file may set; the others are for callers of the package.
+_LABEL_KEYS = (
+    "after",
+    "dotted",
+    "dashed",
+    "port_in",
+    "port_out",
+    "uncertain_mark",
+    "uncertain",
+    "note_only",
+    "needs",
+    "also_after",
+    "cycle",
+    "receives",
+    "passes",
+    "note",
+    "from_outside",
+    "out",
+    "receives_block",
+    "passes_block",
+    "passing",
+    "may_pass",
+    "name",
+    "used_by",
+    "leaves_from",
+)
 
 _Choice = TypeVar("_Choice", bound=StrEnum)
 _Entry = TypeVar("_Entry")

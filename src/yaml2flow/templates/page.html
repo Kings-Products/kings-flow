@@ -15,8 +15,9 @@ main > h1 { margin: 0 0 var(--yf-s2); line-height: 1.2; }
 main > p { color: var(--yf-soft); margin: 0 0 var(--yf-s2); }
 main > h2 { margin: var(--yf-s5) 0 var(--yf-s3); }
 {% if options.steps %}
-@media (max-width: 752px) { .yf-page-list { display: none; } }
-@media print { .yf-page-list { display: none; } }
+{% for query in list_hidden %}
+@media {{ query }} { .yf-page-list { display: none; } }
+{% endfor %}
 {% endif %}
 </style>
 </head>
@@ -24,7 +25,7 @@ main > h2 { margin: var(--yf-s5) 0 var(--yf-s3); }
 <main>
 {% if flow.name %}<h1>{{ flow.name }}</h1>{% endif %}
 {% if flow.description %}<p>{{ flow.description }}</p>{% endif %}
-{% if flow.trigger %}<p><strong>Trigger:</strong> {{ flow.trigger|join(' · ') }}</p>{% endif %}
+{% if flow.trigger %}<p><strong>Trigger{{ flow.labels.colon }}</strong> {{ flow.trigger|join(' · ') }}</p>{% endif %}
 {{ rendered.drawing }}
 <section class="yf-page-list"><h2>Cards</h2>
 {{ rendered.listing }}

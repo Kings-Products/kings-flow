@@ -3,24 +3,33 @@
 {% macro parts(prefix, items) -%}
 {% for part in items %}
 {% set href = part.href|safe_href %}
-{{ icon(prefix, part.icon) }}{% if href %}<a href="{{ href }}">{% if part.code %}<code>{{ part.text }}</code>{% else %}{{ part.text }}{% endif %}</a>{% elif part.code %}<code>{{ part.text }}</code>{% else %}<span>{{ part.text }}</span>{% endif %}
+{% set mark = hook('icon', part.icon) %}
+{{ icon(prefix, part.icon) }}{% if href %}<a href="{{ href }}"{{ mark }}>{% if part.code %}<code>{{ part.text }}</code>{% else %}{{ part.text }}{% endif %}</a>{% elif part.code %}<code{{ mark }}>{{ part.text }}</code>{% else %}<span{{ mark }}>{{ part.text }}</span>{% endif %}
 {% endfor %}
 {%- endmacro %}
 
-{% macro row(prefix, detail) -%}
-<li>{% if detail.label %}<strong>{{ detail.label }}{{ ':' if detail.parts }}</strong> {% endif %}{% if detail.mark %}<span class="yf-tag yf-uncertain">{{ detail.mark }}</span> {% endif %}{{ parts(prefix, detail.parts) }}</li>
+{% macro under(prefix, detail) -%}
+{% for line in detail.lines %}<span class="yf-under">{{ parts(prefix, line) }}</span>{% endfor %}
 {%- endmacro %}
 
-{% macro details(prefix, items, class, blocks=()) -%}
-{% if items or blocks|selectattr(1)|list %}
+{# A label that heads its own line is separated from nothing, so it takes no colon. #}
+{% macro row(prefix, detail, stacked=false) -%}
+<li>{% if stacked %}<span class="yf-who">{% endif %}{% if detail.label %}<strong>{{ detail.label }}{{ labels.colon if detail.parts and not stacked }}</strong> {% endif %}{% if detail.mark %}<span class="yf-tag yf-uncertain">{{ detail.mark }}</span> {% endif %}{% if stacked %}</span>{% endif %}{{ parts(prefix, detail.parts) }}{{ under(prefix, detail) }}</li>
+{%- endmacro %}
+
+{% macro details(prefix, items, class, blocks=(), stacked=false, flat=()) -%}
+{% if items or flat or blocks|selectattr(1)|list %}
 <ul class="{{ class }}">
 {% for detail in items %}
 {{ row(prefix, detail) }}
 {% endfor %}
+{% for detail in flat %}
+{{ row(prefix, detail, stacked) }}
+{% endfor %}
 {% for title, rows in blocks if rows %}
 <li class="yf-block"><span class="yf-block-h">{{ title }}</span><ul>
 {% for detail in rows %}
-{{ row(prefix, detail) }}
+{{ row(prefix, detail, stacked) }}
 {% endfor %}
 </ul></li>
 {% endfor %}
@@ -30,7 +39,10 @@
 
 {% macro facts(prefix, node, options, more, class) -%}
 {% if options.blocks %}
-{{ details(prefix, node.needs, class, ((labels.receives_block, node.receives), (labels.passes_block, node.passes))) }}
+{{ details(prefix, node.needs, class, ((labels.receives_block, node.receives), (labels.passes_block, node.passes)), options.stacked_facts) }}
+{% elif options.stacked_facts %}
+{{ details(prefix, node.needs, class, (), true, node.receives + node.passes) }}
+{% if more %}{{ details(prefix, more, class) }}{% endif %}
 {% else %}
 {{ details(prefix, node.needs + node.receives + node.passes + more, class) }}
 {% endif %}
@@ -47,12 +59,12 @@
 {% for step in card.steps %}
 {% set at = loop.index %}
 {% set href = step.href|safe_href %}
-<li class="yf-step"><span class="yf-ix" aria-hidden="true">{{ at }}</span><div>{% if href %}<a class="yf-label" href="{{ href }}">{{ step.text }}</a>{% else %}<span class="yf-label">{{ step.text }}</span>{% endif %} {% for tag in step.tags %}{% if tag.expands and id %}<button type="button" class="yf-tag yf-expand" aria-expanded="false" aria-controls="{{ id }}-{{ at }}-{{ loop.index }}" title="{{ tag.title }}">{{ tag.text }}</button><span class="yf-expr" id="{{ id }}-{{ at }}-{{ loop.index }}">{{ tag.title }}</span>{% else %}{{ tags([tag]) }}{% if tag.expands %}<span class="yf-expr">{{ tag.title }}</span>{% endif %}{% endif %}{% endfor %}{% if step.uses %}<span class="yf-uses">{{ parts(prefix, [step.uses]) }}</span>{% endif %}{{ details(prefix, step.details, 'yf-sub') }}</div></li>
+<li class="yf-step"><span class="yf-ix" aria-hidden="true">{{ at }}</span><div>{% if href %}<a class="yf-label" href="{{ href }}">{{ step.text }}</a>{% else %}<span class="yf-label">{{ step.text }}</span>{% endif %} {% for tag in step.tags %}{% if tag.expands and id %}<button type="button" class="yf-tag yf-expand" aria-expanded="false" aria-controls="{{ id }}-{{ at }}-{{ loop.index }}" title="{{ tag.title }}"{% if tag.name %} aria-label="{{ tag.name }}"{% endif %}>{{ tag.text }}</button><span class="yf-expr" id="{{ id }}-{{ at }}-{{ loop.index }}">{{ tag.title }}</span>{% else %}{{ tags([tag]) }}{% if tag.expands %}<span class="yf-expr">{{ tag.title }}</span>{% endif %}{% endif %}{% endfor %}{% if step.uses %}<span class="yf-uses">{{ parts(prefix, [step.uses]) }}</span>{% endif %}{{ details(prefix, step.details, 'yf-sub') }}</div></li>
 {% endfor %}
 {%- endmacro %}
 
 {% macro port(prefix, terminal, index) %}
-{% set said = terminal.kind.label ~ ': ' ~ terminal.name ~ (' (' ~ labels.uncertain ~ ')' if terminal.uncertain else '') %}
+{% set said = terminal.kind.label ~ labels.colon ~ ' ' ~ terminal.name ~ (' (' ~ terminal.name_note ~ ')' if terminal.name_note else '') %}
 <button type="button" class="yf-port{{ ' yf-is-uncertain' if terminal.uncertain }}" data-side="{{ terminal.side }}" data-port="{{ index }}" data-card="{{ terminal.number }}" aria-haspopup="dialog" aria-expanded="false" aria-label="{{ said }}" title="{{ said }}"><span class="yf-port-kind">{{ icon(prefix, terminal.kind.icon) }}{{ terminal.kind.label }}{% if terminal.uncertain %}<span class="yf-tag yf-uncertain">{{ labels.uncertain_mark }}</span>{% endif %}</span><span class="yf-port-name">{{ terminal.name }}</span></button>
 {% endmacro %}
 
@@ -62,7 +74,7 @@
 <symbol id="{{ prefix }}-i-{{ name }}" viewBox="0 0 24 24">{{ content|safe }}</symbol>
 {% endfor %}
 </svg>
-<div class="yf" data-yf="{{ prefix }}"{% if not options.highlight %} data-highlight="off"{% endif %}{% if options.own_lanes %} data-lanes="own"{% endif %}{% if options.flip_popover %} data-flip{% endif %}>
+<div class="yf" data-yf="{{ prefix }}"{% if not options.highlight %} data-highlight="off"{% endif %}{% if options.own_lanes %} data-lanes="own"{% endif %}{% if options.flip_popover %} data-flip{% endif %}{% if options.turn_at_target %} data-turn="target"{% endif %}{% if options.print_drawing %} data-print="drawing"{% endif %}{% if options.stack_by == 'viewport' %} data-stack="viewport"{% endif %}>
 <div class="yf-tools">
 <ul class="yf-legend">
 {% for item in layout.legend %}
@@ -70,13 +82,13 @@
 {%- if item.kind == 'swatch' %}<span class="yf-swatch{{ ' yf-tone-' ~ item.style if item.style }}">{{ icon(prefix, item.icon) }}</span>
 {%- elif item.kind == 'tag' %}<span class="yf-tag">{{ item.text }}</span>
 {%- elif item.kind == 'line' %}<svg class="yf-sample yf-{{ item.style }}" viewBox="0 0 28 8" width="28" height="8" aria-hidden="true"><path d="M1 4H27"/></svg>
-{%- elif item.kind == 'value' %}<span class="yf-mark yf-demo">{{ icon(prefix, item.icon) }}</span>
+{%- elif item.kind == 'value' %}<span class="yf-mark yf-demo"{{ hook('icon', item.icon) }}>{{ icon(prefix, item.icon) }}</span>
 {%- elif item.kind == 'kind' %}<span class="yf-swatch">{{ icon(prefix, item.icon) }}</span>
 {%- else %}<span class="yf-tag yf-uncertain">{{ item.text }}</span>
 {%- endif %}{{ item.label }}</li>
 {% endfor %}
 </ul>
-{% if options.expand_all and options.steps and layout.nodes|selectattr('card.steps')|list %}
+{% if options.expand_all and options.steps and (layout.nodes|selectattr('card.steps')|list or layout.nodes|selectattr('card.count_empty')|rejectattr('card.href')|list) %}
 <button type="button" class="yf-btn" data-yf-all hidden>Collapse all</button>
 {% endif %}
 </div>
@@ -89,10 +101,10 @@
 <button type="button" class="yf-btn" data-yf-zoom="fit">{{ icon(prefix, 'fit') }}<span>Fit</span></button>
 </div>
 {% endif %}
-<div class="yf-view" tabindex="0" role="region" aria-label="Graph; scrolls sideways when wider than the page">
+<div class="yf-view" tabindex="0" role="region" aria-label="{{ labels.view_name }}">
 <div class="yf-zoom">
 {% set side = 'var(--yf-port-w) ' %}
-<div class="yf-graph" style="--yf-cols: {{ side if layout.entries }}repeat({{ layout.columns|length }}, {{ layout.width }}px){{ ' var(--yf-port-w)' if layout.exits }}; --yf-w: {{ layout.width }}px" role="group" aria-label="Cards in order: {{ layout.order }}">
+<div class="yf-graph" style="--yf-cols: {{ side if layout.entries }}repeat({{ layout.columns|length }}, {{ layout.width }}px){{ ' var(--yf-port-w)' if layout.exits }}; --yf-w: {{ layout.width }}px" role="group" aria-label="{{ fill(labels.drawing_name, order=layout.order) }}">
 <svg class="yf-edges" aria-hidden="true"></svg>
 {% if layout.entries %}
 <div class="yf-col yf-ports">
@@ -105,23 +117,24 @@
 <div class="yf-col">
 {% for node in column %}
 {% set card = node.card %}
-{% set opens = options.steps and card.steps %}
+{% set opens = options.steps and (card.steps or (card.count_empty and not card.href)) %}
 {% set start = options.open if card.open is none else card.open %}
 <article class="yf-card{{ ' is-open' if opens }}{{ ' yf-tone-' ~ card.line.tone if card.line and card.line.tone }}" id="{{ prefix }}-card-{{ node.number }}" data-card="{{ node.number }}" data-col="{{ node.column }}"{% if opens and not start %} data-closed{% endif %}>
-{% set head %}<span class="yf-name">{{ card.title }}</span>{% if card.line %}<span class="yf-line"{% if card.line.title %} title="{{ card.line.title }}"{% endif %}>{{ icon(prefix, card.line.icon) }}<span>{{ card.line.text }}</span></span>{% endif %}{% if card.description %}<span class="yf-desc">{{ card.description }}</span>{% endif %}<span class="yf-meta">{{ tags(card.tags) }}{% if opens %}<span class="yf-count">{{ icon(prefix, 'chevron') }}{{ count(card.steps) }}</span>{% endif %}</span>{% endset %}
+{% set head %}<span class="yf-name">{{ card.title }}</span>{% if card.line %}<span class="yf-line"{% if card.line.tooltip or card.line.title %} title="{{ card.line.tooltip or card.line.title }}"{% endif %}>{{ icon(prefix, card.line.icon) }}<span>{{ card.line.text }}</span></span>{% endif %}{% if card.description %}<span class="yf-desc">{{ card.description }}</span>{% endif %}<span class="yf-meta">{{ tags(card.tags) }}{% if opens %}<span class="yf-count">{{ icon(prefix, 'chevron') }}{{ count(card.steps) }}</span>{% endif %}</span>{% endset %}
 {% set href = card.href|safe_href %}
+{% set list_id = card.steps_id or prefix ~ '-steps-' ~ node.number %}
 {% if opens %}
-<h3 class="yf-h"><button type="button" class="yf-head" aria-expanded="true" aria-controls="{{ prefix }}-steps-{{ node.number }}">{{ head }}</button></h3>
+<h3 class="yf-h"><button type="button" class="yf-head" aria-expanded="true" aria-controls="{{ list_id }}">{{ head }}</button></h3>
 {% elif href %}
-<h3 class="yf-h"><a class="yf-head" href="{{ href }}">{{ head }}</a></h3>
+<h3 class="yf-h"><a class="yf-head" href="{{ href }}"{% if card.link_name %} aria-label="{{ card.link_name }}"{% endif %}>{{ head }}</a></h3>
 {% else %}
 <h3 class="yf-h"><span class="yf-head" tabindex="0">{{ head }}</span></h3>
 {% endif %}
 {{ facts(prefix, node, options, (), 'yf-links') }}
 {{ details(prefix, card.details, 'yf-details') }}
 {% if opens %}
-<ol class="yf-steps" id="{{ prefix }}-steps-{{ node.number }}" aria-label="Steps of {{ card.title }}">
-{{ steps(prefix, card, prefix ~ '-x-' ~ node.number) }}
+<ol class="yf-steps" id="{{ list_id }}" aria-label="Steps of {{ card.title }}">
+{{ steps(prefix, card, card.steps_id ~ '.if' if card.steps_id else prefix ~ '-x-' ~ node.number) }}
 </ol>
 {% endif %}
 </article>
@@ -138,7 +151,7 @@
 </div>
 </div>
 </div>
-<p class="yf-more" hidden>Scroll sideways for more</p>
+<p class="yf-more" hidden>{{ labels.scroll_hint }}{% if options.scroll_icon %} {{ icon(prefix, options.scroll_icon) }}{% endif %}</p>
 <div class="yf-pop" id="{{ prefix }}-pop" role="dialog" aria-modal="false" hidden></div>
 </figure>
 {# What the script draws and what it shows when a marker or port is opened. #}
@@ -146,15 +159,19 @@
 {% set source = layout.nodes[line.source].card.title %}
 {% set target = layout.nodes[line.target].card.title %}
 {% if line.values %}
-{% set said = fill(labels.may_pass if line.edge.uncertain else labels.passing, source=source, target=target) %}
-{% set what = line.values|map(attribute='text')|join(', ') %}
+{% set words = labels.may_pass if line.edge.uncertain else labels.passing %}
+{% set said = fill(words, source=source, target=target) %}
+{% set heading = title_code(words, source, target) if options.code_titles else said %}
+{% set what = line.values|map('said_value', labels.said_value)|join(', ') %}
 {% else %}
 {% set said = fill(labels.note, card=source) %}
+{% set heading = said %}
 {% set what = line.edge.note %}
+{% if not what %}{% set what %}{% for note in line.edge.aside %}{{ ' ' if not loop.first }}{{ note|map(attribute='text')|join('') }}{% endfor %}{% endset %}{% endif %}
 {% endif %}
-<template class="yf-edge" data-from="{{ line.source }}" data-to="{{ line.target }}" data-line="{{ line.edge.line }}"{% if line.edge.uncertain %} data-uncertain{% endif %}{% if line.marker %} data-icon="{{ line.marker.icon }}"{% if line.marker.large %} data-large{% endif %} data-label="{{ said }}: {{ what }}"{% endif %}>
+<template class="yf-edge" data-from="{{ line.source }}" data-to="{{ line.target }}" data-line="{{ line.edge.line }}"{% if line.edge.uncertain %} data-uncertain{% endif %}{% if line.marker %} data-icon="{{ line.marker.icon }}"{% if line.marker.large %} data-large{% endif %} data-label="{{ said }}{{ labels.colon }} {{ what }}"{% endif %}>
 {% if line.marker %}
-<h3>{{ said }}</h3>
+<h3>{{ heading }}</h3>
 {% if line.values %}
 {% set plain = line.values|rejectattr('kind', 'equalto', value_kind)|list|length == 0 %}
 <ul{% if not plain %} class="yf-rows"{% endif %}>
@@ -164,7 +181,10 @@
 </ul>
 {% endif %}
 {% if line.edge.note %}<p class="yf-note">{{ line.edge.note }}</p>{% endif %}
-{% if line.edge.uncertain %}<p class="yf-note">{{ labels.uncertain_mark }}: {{ labels.uncertain }}</p>{% endif %}
+{% for note in line.edge.aside %}
+<p class="yf-note">{{ parts(prefix, note) }}</p>
+{% endfor %}
+{% if line.edge.uncertain %}<p class="yf-note">{{ labels.uncertain_note or labels.uncertain_mark ~ labels.colon ~ ' ' ~ labels.uncertain }}</p>{% endif %}
 {% endif %}
 </template>
 {% endfor %}
@@ -172,14 +192,14 @@
 <template class="yf-port-data" data-port="{{ loop.index0 }}">
 <h3>{{ terminal.kind.label }}</h3>
 <dl>
-<div><dt>{{ labels.name }}</dt><dd>{{ terminal.name }}</dd></div>
-<div><dt>{{ labels.used_by if terminal.side == 'in' else labels.leaves_from }}</dt><dd>{{ layout.nodes[terminal.number].card.title }}</dd></div>
+<div{{ hook('row', 'name') }}><dt>{{ labels.name }}</dt><dd>{{ terminal.name }}</dd></div>
+<div{{ hook('row', 'card') }}><dt>{{ labels.used_by if terminal.side == 'in' else labels.leaves_from }}</dt><dd>{{ layout.nodes[terminal.number].card.title }}</dd></div>
 {% for detail in terminal.details %}
-<div><dt>{{ detail.label }}</dt><dd>{{ parts(prefix, detail.parts) }}</dd></div>
+<div><dt>{{ detail.label }}</dt><dd>{{ parts(prefix, detail.parts) }}{{ under(prefix, detail) }}</dd></div>
 {% endfor %}
 </dl>
 {% if terminal.note %}<p class="yf-note">{{ terminal.note }}</p>{% endif %}
-{% if terminal.uncertain %}<p class="yf-note">{{ labels.uncertain_mark }}: {{ labels.uncertain }}</p>{% endif %}
+{% if terminal.uncertain %}<p class="yf-note">{{ labels.uncertain_note or labels.uncertain_mark ~ labels.colon ~ ' ' ~ labels.uncertain }}</p>{% endif %}
 </template>
 {% endfor %}
 </div>

@@ -2,6 +2,7 @@
 
 from importlib.metadata import PackageNotFoundError, version
 
+from ._links import TrustedLink
 from ._reader import FlowError, read_flow
 from ._render import Rendered, page, render, script, stylesheet
 from .model import (
@@ -20,6 +21,7 @@ from .model import (
     Part,
     Port,
     PortSide,
+    StackBy,
     Step,
     Tag,
     Tone,
@@ -49,9 +51,11 @@ __all__ = [
     "Port",
     "PortSide",
     "Rendered",
+    "StackBy",
     "Step",
     "Tag",
     "Tone",
+    "TrustedLink",
     "Value",
     "page",
     "read_flow",

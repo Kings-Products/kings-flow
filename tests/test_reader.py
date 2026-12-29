@@ -72,6 +72,21 @@ class ReaderTest(FolderCase):
         self.assertEqual({p.side for p in flow.ports}, {PortSide.IN, PortSide.OUT})
         self.assertEqual(flow.labels.after, "needs")
 
+    def test_labels_for_callers_of_the_package_cannot_be_set_by_a_file(self):
+        for key in (
+            "colon",
+            "uncertain_note",
+            "said_value",
+            "view_name",
+            "drawing_name",
+            "scroll_hint",
+        ):
+            with self.subTest(key):
+                path = self.write(f"labels: {{{key}: x}}\ncards: {{a: }}")
+
+                with self.assertRaisesRegex(FlowError, f"labels: unknown key '{key}'"):
+                    read_flow(path)
+
     def test_errors_name_the_key(self):
         cases = {
             "name: x": "cards: required",

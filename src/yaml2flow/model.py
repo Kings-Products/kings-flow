@@ -26,6 +26,15 @@ class Tone(StrEnum):
     PLAIN = "plain"
 
 
+class StackBy(StrEnum):
+    """Whose width turns a drawing into one column of cards."""
+
+    CONTAINER = "container"
+    """The width of the drawing itself."""
+    VIEWPORT = "viewport"
+    """The width of the window."""
+
+
 class PortSide(StrEnum):
     """Whether something enters the flow or leaves it."""
 
@@ -51,6 +60,8 @@ class Detail:
     parts: tuple[Part, ...] = ()
     mark: str = ""
     """A dashed mark after the label."""
+    lines: tuple[tuple[Part, ...], ...] = ()
+    """Further lines of the same entry."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +75,9 @@ class Tag:
     """The tag is a button that shows `title` below it."""
     sample: str = ""
     """What the legend entry shows instead of `text`, for a legend that covers several texts."""
+    name: str = ""
+    """The full accessible name of the button of a tag that expands, in place of its text; include
+    the visible text in it."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,7 +99,10 @@ class HeadLine:
     icon: str | None = None
     tone: Tone | None = None
     title: str = ""
+    """Shown on hover, and written as a line among the facts of the card."""
     legend: str = ""
+    tooltip: str = ""
+    """Shown on hover only, in place of `title`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +120,15 @@ class Card:
     """Makes the head of a card without steps a link."""
     open: bool | None = None
     """Whether the steps start shown; None follows `Options.open`."""
+    link_name: str = ""
+    """The full accessible name of the link of `href`, in place of what the card shows; include
+    the visible title in it."""
+    steps_id: str = ""
+    """The id of its list of steps, in place of a numbered one, under the same rule as a prefix.
+    The ids of what the tags of its steps expand start with it and `-if-`. It must be unique in
+    the page."""
+    count_empty: bool = False
+    """Without steps, it still says it has none and opens like the others."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,7 +170,9 @@ class Edge:
     line: LineStyle = LineStyle.SOLID
     uncertain: bool = False
     note: str = ""
-    """Shown under the values."""
+    """Shown under the values, and among the facts of the target."""
+    aside: tuple[tuple[Part, ...], ...] = ()
+    """Further notes, one per line, shown in what the marker opens and not in the listing."""
 
     def __post_init__(self) -> None:
         """Refuse a text, which would be read as one value per character."""
@@ -163,13 +191,21 @@ class Port:
     uncertain: bool = False
     details: tuple[Detail, ...] = ()
     note: str = ""
+    """Shown in what the port opens, and after its name among the facts of its card."""
+    fact: Detail | None = None
+    """The line the facts of its card give it, in place of the one built from `name`, `kind`,
+    `note` and `details`."""
+    name_note: str = ""
+    """Written in brackets at the end of its accessible name and tooltip, certain or not. Empty,
+    an uncertain port gets `Labels.uncertain` there and a certain one nothing."""
 
 
 @dataclass(frozen=True, slots=True)
 class Labels:
     """The words of the legend, of the facts written in a card and of what a marker or port opens.
 
-    `{card}`, `{kind}`, `{source}` and `{target}` are replaced by the title or label they name.
+    `{card}`, `{kind}`, `{source}`, `{target}`, `{value}` and `{order}` are replaced by the title,
+    label, text or list they name.
     """
 
     after: str = "comes after"
@@ -195,6 +231,18 @@ class Labels:
     name: str = "Name"
     used_by: str = "Used by"
     leaves_from: str = "Leaves from"
+    colon: str = ":"
+    """What separates a label from what follows it on the same line, in text and in accessible
+    names."""
+    uncertain_note: str = ""
+    """What a marker or port that is uncertain says, in place of `uncertain_mark: uncertain`."""
+    said_value: str = "{value}"
+    """A value in the accessible name of a marker; `{kind}` is the `word` of its kind."""
+    view_name: str = "Graph; scrolls sideways when wider than the page"
+    """The accessible name of the part that scrolls."""
+    drawing_name: str = "Cards in order: {order}"
+    """The accessible name of the drawing."""
+    scroll_hint: str = "Scroll sideways for more"
 
 
 @dataclass(frozen=True, slots=True)
@@ -240,6 +288,26 @@ class Options:
         blocks: Whether the facts of a card are grouped into what it receives and passes on.
         own_lanes: Whether each line that skips a column has a lane of its own.
         flip_popover: Whether what a marker opens goes above it when there is no room below.
+        stacked_facts: Whether each line of what a card receives and passes on writes its label
+            and mark on a first line of their own, without `Labels.colon`.
+        code_titles: Whether the heading of what a marker opens writes the titles as code.
+        legend_order: Legend entries, by the text the legend shows beside each sample, that come
+            in this order, in the places they hold.
+        scroll_icon: Icon after the words that say the drawing scrolls.
+        turn_at_target: Changes how lines that skip a column are routed. Each turns down next to
+            its target instead of where the gap before it starts; the lines of a gap between
+            columns are counted apart for those leaving the column on its left and those reaching
+            the column on its right, ports and edges together, with no extra place for entering
+            ports. In a crowded gap a line of each side may touch.
+        print_drawing: Whether paper gets the drawing as the screen shows it, instead of one
+            column of cards with every step. The buttons and the scroll hint are left out, and
+            what is wider than the paper is cut off.
+        stack_by: Whose width turns the drawing into one column of cards; the width itself is
+            the `stack_at` of `stylesheet`.
+        style_hooks: Marks what a sheet cannot select otherwise: `data-icon`, with the name of
+            the icon, on the parts of a text that have one and on the value sample of the legend,
+            and `data-row` (`name`, `card`) on the two rows the library writes in what a port
+            opens.
     """
 
     open: bool = True
@@ -253,3 +321,11 @@ class Options:
     blocks: bool = False
     own_lanes: bool = False
     flip_popover: bool = False
+    stacked_facts: bool = False
+    code_titles: bool = False
+    legend_order: tuple[str, ...] = ()
+    scroll_icon: str = ""
+    turn_at_target: bool = False
+    print_drawing: bool = False
+    stack_by: StackBy = StackBy.CONTAINER
+    style_hooks: bool = False
