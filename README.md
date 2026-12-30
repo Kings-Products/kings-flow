@@ -9,7 +9,8 @@ Write your flow in a YAML file and yaml2flow draws it as an HTML page.
 
 A Python command line tool and library. Any process made of steps can be drawn: an order, a routine, an approval, a
 release. You describe the cards, the steps of each one and what it passes on, and it places the cards and draws the
-lines. The page is a single file that opens from disk and loads nothing from the network.
+lines. It also draws maps of who relates to whom, such as the services of a system. The page is a single file that opens
+from disk and loads nothing from the network.
 
 <p align="center"><img width="97%" src="https://raw.githubusercontent.com/Kings-Products/yaml2flow/main/docs/assets/demo.png" alt="Drawing of an online order: Payment leads to Packing and Invoice, and both lead to Delivery"/></p>
 
@@ -95,6 +96,9 @@ from yaml2flow import page, read_flow
 
 Path("order.html").write_text(page(read_flow("order.yml")), encoding="utf-8")
 ```
+
+For who relates to whom, with no order of steps, write [a map](https://kings-products.github.io/yaml2flow/reference/flow-file/#maps)
+instead of cards.
 
 ## Documentation
 

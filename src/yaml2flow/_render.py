@@ -1,34 +1,23 @@
 """Turns a flow into HTML, and gives the style sheet and script it needs."""
 
-import re
 from collections.abc import Iterator
-from dataclasses import dataclass
 from functools import cache
-from pathlib import Path
 
-from jinja2 import Environment, FileSystemLoader
+from jinja2 import Environment
 from markupsafe import Markup, escape
 
 from ._icons import ICONS
 from ._layout import build_layout, fill
-from ._links import safe_href
+from ._map_render import render_map
+from ._markup import HERE, Rendered, check_names, environment
+from .maps import Map, MapOptions
 from .model import VALUE, Flow, Options, Part, StackBy, Value
 
-_HERE = Path(__file__).parent
-_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 _STACK_AT = 720
+_LIST_AT = 1100
 # The widest a page gets, and what its two side paddings take from the width of the window.
 _PAGE_WIDTH = 1480
 _PAGE_PADDING = 32
-
-
-@dataclass(frozen=True, slots=True)
-class Rendered:
-    """The markup of one flow; both are safe to insert into a template as they are."""
-
-    drawing: Markup
-    listing: Markup
-    """The same content as a plain list, complete without the script."""
 
 
 def render(flow: Flow, *, prefix: str = "yf", options: Options | None = None) -> Rendered:
@@ -45,9 +34,7 @@ def render(flow: Flow, *, prefix: str = "yf", options: Options | None = None) ->
             the same `steps_id`, or a `steps_id` starts with the prefix and a hyphen.
     """
     options = options or Options()
-    for name in (prefix, *flow.icons, *(c.steps_id for c in flow.cards if c.steps_id)):
-        if not _NAME.fullmatch(name):
-            raise ValueError(f"not a plain name: {name!r}")
+    check_names(prefix, *flow.icons, *(c.steps_id for c in flow.cards if c.steps_id))
     ids = [card.steps_id for card in flow.cards if card.steps_id]
     if any(name.startswith(f"{prefix}-") for name in ids):
         raise ValueError(f"an id for steps cannot start with {prefix}-, the ids of the drawing do")
@@ -61,7 +48,7 @@ def render(flow: Flow, *, prefix: str = "yf", options: Options | None = None) ->
         options.legend_order,
     )
     macros = (
-        _environment()
+        _flow_environment()
         .get_template("flow.html")
         .make_module(
             {
@@ -86,52 +73,73 @@ def render(flow: Flow, *, prefix: str = "yf", options: Options | None = None) ->
 
 
 def page(
-    flow: Flow,
+    flow: Flow | Map,
     *,
     prefix: str = "yf",
-    options: Options | None = None,
+    options: Options | MapOptions | None = None,
     stack_at: int = _STACK_AT,
+    list_at: int = _LIST_AT,
 ) -> str:
-    """One self-contained HTML page of a flow, which loads nothing.
+    """One self-contained HTML page of a flow or of a map, which loads nothing.
 
     Args:
         flow: What to draw.
         prefix: Starts every id of the markup.
-        options: How to draw it.
+        options: How to draw it: `Options` for a flow, `MapOptions` for a map.
         stack_at: As in `stylesheet`.
+        list_at: As in `stylesheet`.
 
     Raises:
-        ValueError: As `render` and `stylesheet`.
+        TypeError: The options are not those of what is drawn.
+        ValueError: As `render`, `render_map` and `stylesheet`.
     """
+    expected = MapOptions if isinstance(flow, Map) else Options
+    if options is not None and not isinstance(options, expected):
+        raise TypeError(f"the options of a {type(flow).__name__} are {expected.__name__}")
+    sheet = stylesheet(stack_at=stack_at, list_at=list_at)
+    if isinstance(flow, Map):
+        return (
+            environment()
+            .get_template("map_page.html")
+            .render(
+                map=flow,
+                rendered=render_map(flow, prefix=prefix, options=options),
+                stylesheet=sheet,
+                script=script(),
+            )
+        )
     options = options or Options()
     return (
-        _environment()
+        _flow_environment()
         .get_template("page.html")
         .render(
             flow=flow,
             options=options,
             rendered=render(flow, prefix=prefix, options=options),
-            stylesheet=stylesheet(stack_at=stack_at),
+            stylesheet=sheet,
             list_hidden=_list_hidden(options, stack_at),
             script=script(),
         )
     )
 
 
-def stylesheet(*, stack_at: int = _STACK_AT) -> str:
-    """The style sheet every drawing and listing uses, once per page.
+def stylesheet(*, stack_at: int = _STACK_AT, list_at: int = _LIST_AT) -> str:
+    """The style sheet every drawing and listing uses, flows and maps alike, once per page.
 
     Args:
         stack_at: Widest, in pixels, that turns a drawing into one column of cards, measured as
             its `Options.stack_by` says.
+        list_at: Widest window, in pixels, that shows the list of a map in place of its drawing.
 
     Raises:
-        ValueError: `stack_at` is below 0.
+        ValueError: `stack_at` or `list_at` is below 0.
     """
-    if stack_at < 0:
-        raise ValueError("stack_at cannot be below 0")
-    sheet = (_HERE / "static" / "yaml2flow.css").read_text(encoding="utf-8")
-    return sheet.replace(f"(max-width: {_STACK_AT}px)", f"(max-width: {int(stack_at)}px)")
+    if stack_at < 0 or list_at < 0:
+        raise ValueError("stack_at and list_at cannot be below 0")
+    sheet, map_sheet = (_static("yaml2flow.css"), _static("map.css"))
+    return sheet.replace(
+        f"(max-width: {_STACK_AT}px)", f"(max-width: {int(stack_at)}px)"
+    ) + map_sheet.replace(f"(max-width: {_LIST_AT}px)", f"(max-width: {int(list_at)}px)")
 
 
 def _list_hidden(options: Options, stack_at: int) -> list[str]:
@@ -152,7 +160,11 @@ def _list_hidden(options: Options, stack_at: int) -> list[str]:
 
 def script() -> str:
     """The script that draws the lines, once per page and after the markup."""
-    return (_HERE / "static" / "yaml2flow.js").read_text(encoding="utf-8")
+    return _static("yaml2flow.js") + _static("map.js")
+
+
+def _static(name: str) -> str:
+    return (HERE / "static" / name).read_text(encoding="utf-8")
 
 
 def _icons_used(flow: Flow) -> Iterator[str | None]:
@@ -196,13 +208,7 @@ def _no_hook(name: str, value: str) -> str:
 
 
 @cache
-def _environment() -> Environment:
-    environment = Environment(
-        loader=FileSystemLoader(_HERE / "templates"),
-        autoescape=True,
-        trim_blocks=True,
-        lstrip_blocks=True,
-    )
-    environment.filters["safe_href"] = safe_href
-    environment.filters["said_value"] = _said_value
-    return environment
+def _flow_environment() -> Environment:
+    found = environment()
+    found.filters["said_value"] = _said_value
+    return found

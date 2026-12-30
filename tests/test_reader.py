@@ -3,7 +3,16 @@ import unittest
 from pathlib import Path
 
 from support import FolderCase
-from yaml2flow import FlowError, LineStyle, PortSide, Tone, read_flow
+from yaml2flow import (
+    FlowError,
+    LineStyle,
+    Map,
+    PortSide,
+    Strength,
+    Tone,
+    read_file,
+    read_flow,
+)
 from yaml2flow._reader import MAX_FILE_BYTES
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
@@ -20,10 +29,11 @@ class ReaderTest(FolderCase):
         return str(caught.exception)
 
     def test_examples_are_read(self):
-        found = [read_flow(path) for path in sorted(EXAMPLES.glob("*.yml"))]
+        found = [read_file(path) for path in sorted(EXAMPLES.glob("*.yml"))]
 
         self.assertEqual(
-            [f.name for f in found], ["Build and release", "Morning brief", "Online order"]
+            [f.name for f in found],
+            ["Build and release", "Morning brief", "Online order", "Online shop services"],
         )
 
     def test_scalars_stay_as_written(self):
@@ -187,6 +197,107 @@ class ReaderTest(FolderCase):
         for path in (self.folder / "nope.yml", self.folder):
             with self.subTest(path), self.assertRaises(FlowError):
                 read_flow(path)
+
+
+SHOP = """
+    name: Shop
+    map:
+      apps:
+        name: Apps
+        href: apps.html
+        items:
+          web: { calls: [pay], mentions: log }
+      services:
+        items:
+          pay:
+          log: { name: Log book, description: Keeps all, note: from far, href: l.html, icon: box, tone: blue }
+    """
+
+
+class MapReaderTest(FolderCase):
+    def test_a_map_is_read_with_its_columns_items_and_links(self):
+        path = self.write(SHOP)
+
+        found = read_file(path)
+
+        self.assertIsInstance(found, Map)
+        self.assertEqual(
+            [(c.key, c.title, c.href) for c in found.columns],
+            [("apps", "Apps", "apps.html"), ("services", "services", None)],
+        )
+        pay, log = found.columns[1].items
+        self.assertEqual((pay.key, pay.title), ("pay", "pay"))
+        self.assertEqual(
+            (log.title, log.tooltip, log.note, log.href, log.icon, log.tone),
+            ("Log book", "Keeps all", "from far", "l.html", "box", Tone.BLUE),
+        )
+        self.assertEqual(
+            [(x.source, x.target, x.strength) for x in found.links],
+            [("web", "pay", Strength.STRONG), ("web", "log", Strength.WEAK)],
+        )
+
+    def test_a_map_takes_the_words_of_its_labels(self):
+        text = "map: {c: {items: {a: {calls: b}, b: }}}\nlabels: {close: Fechar, show_weak: Mais}"
+
+        found = read_file(self.write(text))
+
+        self.assertEqual((found.labels.close, found.labels.show_weak), ("Fechar", "Mais"))
+
+    def test_the_words_of_a_link_count_against_the_text_of_a_file(self):
+        names = [f"{n:03}" + "x" * 117 for n in range(20)]
+        items = "".join(
+            f"      s{n}: {{name: {name}, calls: [{', '.join(f't{t}' for t in range(12))}]}}\n"
+            for n, name in enumerate(names)
+        )
+        targets = "".join(f"      t{t}:\n" for t in range(12))
+        text = f"labels: {{strong: '{'{source}' * 15}'}}\nmap:\n  c:\n    items:\n{items}{targets}"
+
+        with self.assertRaisesRegex(FlowError, "characters of text"):
+            read_file(self.write(text))
+
+    def test_read_flow_refuses_a_map(self):
+        path = self.write(SHOP)
+
+        with self.assertRaisesRegex(FlowError, "flow.yml: map: this file holds a map"):
+            read_flow(path)
+
+    def test_what_cannot_be_used_names_the_file_and_the_key(self):
+        cases = {
+            "cards: {a: }\nmap: {c: {items: {b: }}}": "map: a file has cards or a map, not both",
+            "name: x": "cards: required",
+            "map: {}": "map: required",
+            "map: {c: }": "map: no column has an item",
+            "map: {c: {items: [a]}}": "map.c.items: must be a mapping",
+            "map: {c: {items: {a: }, size: 1}}": "map.c: unknown key 'size'",
+            "map: {c: {items: {a: {shell: x}}}}": "map.c.items.a: unknown key 'shell'",
+            "map: {c: {items: {a: }}}\ntrigger: x": "unknown key 'trigger'",
+            "map: {c: {items: {a: }}, d: {items: {a: }}}": "map.d.items.a: repeated key, already in column 'c'",
+            "map: {c: {items: {a: {calls: [b]}}}}": "map.c.items.a.calls\\[1\\]: 'b' is not an item",
+            "map: {c: {items: {a: {calls: a}}}}": "map.c.items.a.calls: an item cannot link to itself",
+            "map: {c: {items: {a: {mentions: [b, b]}, b: }}}": "'b' is listed twice",
+            "map: {c: {items: {a: {href: 'javascript:x'}}}}": "map.c.items.a.href: must be",
+            "map: {c: {items: {a: {icon: none}}}}": "map.c.items.a.icon: must be one of",
+            "map: {c: {items: {a: }}}\ngroup: [x]": "group: is not a text",
+            "map: {c: {items: {a: }}}\nlabels: {after: x}": "labels: unknown key 'after'",
+            "map: {c: {items: {a: }}}\nlabels: {close: }": "labels.close: required",
+        }
+        for text, said in cases.items():
+            with self.subTest(text), self.assertRaisesRegex(FlowError, said):
+                read_file(self.write(text))
+
+    def test_a_map_has_limits(self):
+        columns = ", ".join(f"c{n}: {{items: {{i{n}: }}}}" for n in range(7))
+        items = ", ".join(f"i{n}: " for n in range(61))
+        many = [f"i{n}" for n in range(20)]
+        linked = ", ".join(f"s{n}: {{calls: [{', '.join(many)}]}}" for n in range(13))
+        cases = {
+            f"map: {{{columns}}}": "map: more than 6 columns",
+            f"map: {{c: {{items: {{{items}}}}}}}": "map.c.items: more than 60 items",
+            f"map: {{c: {{items: {{{linked}}}}}, d: {{items: {{{', '.join(i + ': ' for i in many)}}}}}}}": "map: more than 250 links",
+        }
+        for text, said in cases.items():
+            with self.subTest(said), self.assertRaisesRegex(FlowError, said):
+                read_file(self.write(text))
 
 
 if __name__ == "__main__":

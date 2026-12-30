@@ -211,6 +211,9 @@ def check_format_keys(markdown: str) -> None:
     tables = (
         ("Top level", _reader._TOP_KEYS),
         ("Cards", _reader._CARD_KEYS),
+        ("Map columns", _reader._COLUMN_KEYS),
+        ("Map items", _reader._ITEM_KEYS),
+        ("Map labels", _reader._MAP_LABEL_KEYS),
         ("Steps", _reader._STEP_KEYS),
         ("Needs", _reader._NEED_KEYS),
         ("Passes", _reader._VALUE_KEYS),
