@@ -56,6 +56,7 @@ def prepare(wiki: Path, build: Path) -> tuple[list[Page], list[Anchor]]:
     shutil.rmtree(sources, ignore_errors=True)
     shutil.copytree(_DOCS / "assets", sources / "assets")
     shutil.copytree(_DOCS / "theme", build / "theme", dirs_exist_ok=True)
+    shutil.copy(_DOCS / "logo.svg", sources)
     anchors: list[Anchor] = []
     descriptions: list[str] = []
     for page in pages:

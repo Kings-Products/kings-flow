@@ -7,6 +7,8 @@ from pathlib import Path
 
 from . import DocsError
 
+LOGO_URL = "https://raw.githubusercontent.com/Kings-Products/yaml2flow/main/docs/logo.svg"
+
 _ABOUT = re.compile(r"^\*\*\[\[(?:[^\]|]+\|)?Home\]\]\*\*$")
 _SECTION = re.compile(r"^\*\*([^\[\]*]+)\*\*$")
 _ITEM = re.compile(r"^- \[\[([^\]|]+)(?:\|([^\]]+))?\]\]$")
@@ -160,6 +162,8 @@ def convert(text: str, page: Page, pages: list[Page]) -> tuple[str, list[Anchor]
     folder = posixpath.dirname(page.path) or "."
 
     def address_of(link: str) -> str:
+        if link == LOGO_URL:
+            return f"{posixpath.relpath('logo.svg', folder)}){{ .docs-logo }}"
         if re.match(r"[a-z][a-z+.-]*:", link):
             return f"{link})"
         name, mark, anchor = link.partition("#")

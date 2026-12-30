@@ -8,6 +8,8 @@ repo_name: Kings-Products/yaml2flow
 theme:
   custom_dir: theme
   language: en
+  logo: assets/favicon.svg
+  favicon: assets/favicon.svg
   font: false
   features:
     - content.code.copy

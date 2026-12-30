@@ -2,6 +2,7 @@ import unittest
 
 from docs import DocsError
 from docs.wiki import (
+    LOGO_URL,
     Anchor,
     Page,
     convert,
@@ -144,6 +145,11 @@ class ConvertTests(unittest.TestCase):
         text, _ = self.convert(source)
 
         self.assertEqual(text, source)
+
+    def test_the_logo_of_the_repository_becomes_the_logo_of_the_site(self):
+        text, _ = self.convert(f"# ![yaml2flow]({LOGO_URL})", HOME)
+
+        self.assertEqual(text, "# ![yaml2flow](logo.svg){ .docs-logo }")
 
     def test_a_link_to_a_page_outside_the_sidebar_is_refused(self):
         with self.assertRaisesRegex(DocsError, "not a page of the sidebar"):
