@@ -60,7 +60,7 @@ builds the site from the wiki with Zensical into `build/docs-site` and checks it
 | `docs/wiki.py` | The sidebar, the conversion of wiki links and the description of each page |
 | `docs/checks.py` | Empty pages, anchors, README links, the pages of the text files, the pointers to them, the CLI option tables of `CLI.md` and the key tables of `Flow-file.md` |
 | `docs/theme/main.html` | The line under each title that points an AI to the text of the page |
-| `docs/assets/`, `docs/config.yml` | Theme, and the screenshots the README and the wiki show |
+| `docs/assets/`, `docs/config.yml`, `docs/logo.svg` | Theme, the icon, the logo of the README and the first page, and the screenshots they show |
 
 The site is also published as text ([llms.txt](https://llmstxt.org)) by the `llmstxt` plugin of
 Zensical, which `python -m docs` configures from the sidebar: a Markdown copy of each page as

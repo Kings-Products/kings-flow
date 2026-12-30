@@ -26,9 +26,19 @@
   --md-code-font: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 }
 
-/* The project has no logo: without this the theme puts its own icon beside the name. */
-.md-header__button.md-logo,
-.md-nav__title .md-logo {
+/* The images pick their colours from the colour scheme of the element that shows them. */
+.md-logo img,
+.md-typeset img.docs-logo {
+  color-scheme: inherit;
+}
+
+.md-typeset img.docs-logo {
+  display: block;
+  width: min(100%, 310px);
+  height: auto;
+}
+
+.md-typeset h1:has(.docs-logo) .headerlink {
   display: none;
 }
 
