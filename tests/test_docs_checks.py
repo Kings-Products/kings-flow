@@ -25,7 +25,19 @@ BUILT = (
 
 
 TABLES = {
-    "Top level": ("name", "description", "group", "trigger", "cards", "kinds", "labels"),
+    "Top level": ("name", "description", "group", "trigger", "cards", "map", "kinds", "labels"),
+    "Map labels": _reader._MAP_LABEL_KEYS,
+    "Map columns": ("name", "href", "items"),
+    "Map items": (
+        "name",
+        "description",
+        "note",
+        "href",
+        "icon",
+        "tone",
+        "calls",
+        "mentions",
+    ),
     "Cards": (
         "name",
         "description",

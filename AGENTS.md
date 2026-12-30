@@ -1,7 +1,7 @@
 # yaml2flow
 
-Python library and CLI (`yaml2flow`) that draws a flow of cards as self-contained HTML. Package
-`yaml2flow` under `src/`. It never calls a model nor the network.
+Python library and CLI (`yaml2flow`) that draws a flow of cards, or a map of who relates to whom, as self-contained HTML.
+Package `yaml2flow` under `src/`. It never calls a model nor the network.
 
 ## Layout
 
@@ -11,12 +11,16 @@ Python library and CLI (`yaml2flow`) that draws a flow of cards as self-containe
 | `model.py` | Dataclasses and `StrEnum`s of a flow and of how it is drawn |
 | `_layout.py` | Columns by dependency, lines, ports, the words of each card and the legend |
 | `_render.py` | `render`, `page`, `stylesheet`, `script` |
-| `_reader.py` | `read_flow`: the YAML format, its limits and its errors |
+| `maps.py` | Dataclasses and `StrEnum` of a map and of how it is drawn |
+| `_map_layout.py` | Heights and places of the boxes of a map and the paths of its lines |
+| `_map_render.py` | `render_map` |
+| `_markup.py` | What flows and maps share to become markup: `Rendered` and the templates |
+| `_reader.py` | `read_file` and `read_flow`: the YAML format, its limits and its errors |
 | `_yaml.py` | YAML loading that keeps every scalar as text |
 | `_links.py` | Which addresses become links |
 | `_icons.py` | The built-in icons |
 | `cli.py` | The `build` command |
-| `templates/`, `static/` | The markup, and the style sheet and script that draw on it |
+| `templates/`, `static/` | The markup, and the style sheets and scripts that draw on it; `map.*` are those of maps |
 
 A leading underscore marks a module that is not public API. `tests/test_<module>.py` covers
 `src/yaml2flow/[_]<module>.py`.
@@ -26,12 +30,14 @@ A leading underscore marks a module that is not public API. `tests/test_<module>
 - The package knows nothing of what the cards stand for: no words of any product in it.
 - No layout library. Columns are computed in Python; the script draws the lines from the measured
   cards, so the markup is complete and readable without it.
+- A map is placed and routed in Python. `static/map.js` repeats that arithmetic when boxes are
+  hidden or folds open, so the two stay alike.
 - Every text is escaped by the templates. Links are `http(s)`, relative or `#`. The SVG of
-  `Flow.icons` is the only trusted input, and no file can give it.
-- A flow file is untrusted: limits, no implicit types, no code. The first problem is an error that
-  names the file and the key; the command exits with 2.
+  `Flow.icons` and `Map.icons` are the only trusted input, and no file can give it.
+- A flow or map file is untrusted: limits, no implicit types, no code. The first problem is an
+  error that names the file and the key; the command exits with 2.
 - Colours, fonts and sizes are `--yf-*` properties declared with no specificity, so a host page
-  overrides them. The sheet styles nothing outside `.yf` and `.yf-list`.
+  overrides them. The sheet styles nothing outside `.yf`, `.yf-list`, `.yf-map` and `.yf-map-list`.
 - Output is deterministic.
 
 ## Code standards
@@ -54,7 +60,7 @@ builds the site from the wiki with Zensical into `build/docs-site` and checks it
 | `docs/wiki.py` | The sidebar, the conversion of wiki links and the description of each page |
 | `docs/checks.py` | Empty pages, anchors, README links, the pages of the text files, the pointers to them, the CLI option tables of `CLI.md` and the key tables of `Flow-file.md` |
 | `docs/theme/main.html` | The line under each title that points an AI to the text of the page |
-| `docs/assets/`, `docs/config.yml` | Theme, and the screenshot the README and the wiki show |
+| `docs/assets/`, `docs/config.yml` | Theme, and the screenshots the README and the wiki show |
 
 The site is also published as text ([llms.txt](https://llmstxt.org)) by the `llmstxt` plugin of
 Zensical, which `python -m docs` configures from the sidebar: a Markdown copy of each page as

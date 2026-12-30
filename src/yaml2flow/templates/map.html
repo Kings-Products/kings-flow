@@ -1,0 +1,100 @@
+{% macro icon(prefix, name, class='') %}{% if name %}<svg class="yf-icon{{ ' ' ~ class if class }}" aria-hidden="true"><use href="#{{ prefix }}-i-{{ name }}"/></svg>{% endif %}{% endmacro %}
+
+{% macro parts(prefix, items) -%}
+{% for part in items %}
+{% set href = part.href|safe_href %}
+{{ icon(prefix, part.icon) }}{% if href %}<a href="{{ href }}">{% if part.code %}<code>{{ part.text }}</code>{% else %}{{ part.text }}{% endif %}</a>{% elif part.code %}<code>{{ part.text }}</code>{% else %}<span>{{ part.text }}</span>{% endif %}
+{% endfor %}
+{%- endmacro %}
+
+{# The title of an item. Lines given broken are kept in the drawing only. #}
+{% macro title(prefix, item, broken=false) -%}
+{% set href = item.href|safe_href %}
+<{{ 'a' if href else 'span' }} class="yf-ref"{% if href %} href="{{ href }}"{% endif %}{% if item.tooltip %} title="{{ item.tooltip }}"{% endif %}>{{ icon(prefix, item.icon) }}{% if item.code %}<code>{{ item.title }}</code>{% else %}<span>{% if broken and item.lines %}{% for line in item.lines %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}{{ item.title }}{% endif %}</span>{% endif %}{{ icon(prefix, item.after_icon, 'yf-after') }}</{{ 'a' if href else 'span' }}>
+{%- endmacro %}
+
+{% macro data(item) -%}
+{% for name, value in item.data.items() %} data-{{ name }}="{{ value }}"{% endfor %}
+{%- endmacro %}
+
+{% macro sample(style) %}<svg class="yf-sample yf-{{ style }}" viewBox="0 0 28 8" width="28" height="8" aria-hidden="true"><path d="M1 4H27"/></svg>{% endmacro %}
+
+{% macro below(prefix, item) -%}
+{% if item.note %}<span class="yf-from">{{ item.note }}</span>{% endif %}
+{% for word, text in item.details %}<span class="yf-detail"{% if text %} title="{{ text }}"{% endif %}>{{ word }}{% if text %} <code>{{ text }}</code>{% endif %}</span>{% endfor %}
+{% if item.files %}<details class="yf-files"><summary>{{ icon(prefix, 'chevron', 'yf-fold') }}{{ fill(labels.file if item.files|length == 1 else labels.files, count=item.files|length|string) }}</summary><ul>{% for file in item.files %}<li>{{ parts(prefix, [file]) }}</li>{% endfor %}</ul></details>{% endif %}
+{%- endmacro %}
+
+{% macro said(prefix, line) -%}
+{% set href = line.link.href|safe_href %}
+<div class="yf-said">{% for words in line.link.said %}<p>{{ parts(prefix, words) }}</p>{% else %}<p>{% if href %}<a href="{{ href }}">{{ line.label }}</a>{% else %}{{ line.label }}{% endif %}</p>{% endfor %}</div>
+{%- endmacro %}
+
+{% macro drawing(prefix, map, layout, symbols, legend) %}
+<svg class="yf-sprite" aria-hidden="true" focusable="false">
+{% for name, content in symbols.items() %}
+<symbol id="{{ prefix }}-i-{{ name }}" viewBox="0 0 24 24">{{ content|safe }}</symbol>
+{% endfor %}
+</svg>
+<div class="yf-map{{ ' yf-weak-shown' if options.show_weak }}" data-yf-map="{{ prefix }}" data-close="{{ labels.close }}" data-dialog="{{ labels.dialog }}" data-lines="{{ labels.lines_here }}"{% if options.listing %} data-listed{% endif %}>
+{% if legend %}
+<div class="yf-tools">
+<ul class="yf-legend">
+<li>{{ sample('solid') }}{{ labels.strong_list }}</li>
+<li class="yf-drawn"{% if not options.show_weak %} hidden{% endif %}>{{ sample('dashed') }}{{ labels.weak_list }}</li>
+</ul>
+<button type="button" class="yf-btn" data-yf-weak aria-pressed="{{ 'true' if options.show_weak else 'false' }}" hidden>{{ labels.show_weak }}</button>
+</div>
+{% endif %}
+<div class="yf-map-scroll"><div class="yf-map-draw" style="height:{{ layout.height }}px">
+{% set linked = layout.lines|map(attribute='source')|list + layout.lines|map(attribute='target')|list %}
+{% for column in layout.columns %}
+<div class="yf-mcol" data-column="{{ column.key }}"{% if column.hidden %} hidden{% endif %} style="--yf-left:{{ column.left }}%;--yf-width:{{ column.width }}%;--yf-narrow-left:{{ column.narrow_left }}%;--yf-narrow-width:{{ column.narrow_width }}%;--yf-widest:{{ column.widest }}px">
+{%- set href = column.href|safe_href %}<p class="yf-mcol-title" title="{{ column.title }}">{% if href %}<a href="{{ href }}"><span>{{ column.title }}</span>{{ icon(prefix, column.after_icon, 'yf-after') }}</a>{% else %}<span>{{ column.title }}</span>{% endif %}</p><ul>
+{% for box in column.boxes %}
+{% set item = box.item %}
+{# a box with lines and nothing to focus is focused itself, to show them without a pointer #}
+<li class="yf-node{{ ' yf-tone-' ~ item.tone if item.tone }}{% for name in item.classes %} {{ name }}{% endfor %}" data-node="{{ box.number }}" data-key="{{ item.key }}" data-h="{{ box.height }}"{{ data(item) }}{% if box.number in linked and not item.files and not item.href|safe_href %} tabindex="0"{% endif %}{% if item.hidden %} hidden{% endif %} style="top:{{ box.y }}px;height:{{ box.height }}px">
+{{- title(prefix, item, true) }}
+{{- below(prefix, item) }}</li>
+{% endfor %}
+</ul></div>
+{% endfor %}
+<svg class="yf-wires" viewBox="0 0 1070 {{ layout.height }}" preserveAspectRatio="none" role="group" aria-label="{{ fill(labels.drawing, name=map.name) }}">
+{% for line in layout.lines %}
+{% set href = line.link.href|safe_href %}
+<{{ 'a' if href else 'g' }} class="yf-wire{{ ' yf-weak' if line.link.strength == 'weak' }}" data-w="{{ line.ident }}"{% if line.link.ident %} data-said="{{ line.link.ident }}"{% endif %} data-a="{{ line.source }}" data-b="{{ line.target }}" data-x="{{ line.x }}" data-o="{{ line.offsets }}"{% if line.hidden %} hidden{% endif %} aria-label="{{ fill(labels.opens, label=line.label) }}"{% if href %} href="{{ href }}"{% endif %}><title>{{ line.label }}</title><path class="yf-hit" d="{{ line.path }}"/><path class="yf-ink" d="{{ line.path }}"/>{% if line.tip %}<path class="yf-tip" d="{{ line.tip }}"/>{% endif %}</{{ 'a' if href else 'g' }}>
+{% endfor %}
+</svg>
+</div></div>
+{% for line in layout.lines %}
+<template id="{{ line.ident }}">{{ said(prefix, line) }}</template>
+{% endfor %}
+</div>
+{% endmacro %}
+
+{% macro listing(prefix, map, layout) %}
+<ul class="yf-map-list">
+{% set boxes = [] %}
+{% for column in layout.columns %}{% for box in column.boxes %}{% set _ = boxes.append(box) %}{% endfor %}{% endfor %}
+{% for column in layout.columns %}
+{% for box in column.boxes %}
+{% set item = box.item %}
+<li data-key="{{ item.key }}"{{ data(item) }}><p class="yf-kind">{{ column.title }}</p>{{ title(prefix, item) }}
+{{ below(prefix, item) }}
+{% for strength, heading in (('strong', labels.strong_list), ('weak', labels.weak_list)) %}
+{% set found = [] %}
+{% for line in layout.lines if line.source == box.number and line.link.strength == strength %}{% set _ = found.append(line) %}{% endfor %}
+{% if found %}
+<p class="yf-group">{{ heading }}</p><ul>
+{% for line in found %}
+<li>{{ title(prefix, boxes[line.target].item) }}{% if line.link.said or line.link.href|safe_href %}{{ said(prefix, line) }}{% endif %}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endfor %}
+</li>
+{% endfor %}
+{% endfor %}
+</ul>
+{% endmacro %}

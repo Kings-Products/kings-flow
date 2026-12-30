@@ -1,4 +1,4 @@
-"""Reads a flow file.
+"""Reads a flow or map file.
 
 The file is untrusted. Only the keys of the format are followed, each up to a limit, and the text
 kept of one file has a limit of its own, which an alias counts against each time it is used. The
@@ -7,13 +7,16 @@ first thing that cannot be used ends the reading with an error that names the fi
 
 import stat
 from collections.abc import Callable
+from dataclasses import fields
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, NoReturn, TypeVar
 
 from ._icons import ICONS
+from ._layout import fill
 from ._links import safe_href
 from ._yaml import ParseError, load_yaml
+from .maps import Map, MapColumn, MapItem, MapLabels, MapLink, Strength
 from .model import (
     FILE,
     PORT_VALUE,
@@ -44,12 +47,22 @@ MAX_TEXT = 1000
 MAX_NAME = 120
 MAX_KEPT = MAX_FILE_BYTES
 """Characters of all the texts kept of one file."""
+MAX_COLUMNS = 6
+"""Columns of a map."""
+MAX_COLUMN_ITEMS = 60
+MAX_LINKS = 250
+"""Links of a map, weak ones included."""
 
 _NOTHING = ("", "~", "null", "Null", "NULL")
 _TRUE = ("true", "True", "TRUE")
 _FALSE = ("false", "False", "FALSE")
 
-_TOP_KEYS = ("name", "description", "group", "trigger", "cards", "kinds", "labels")
+_TOP_KEYS = ("name", "description", "group", "trigger", "cards", "map", "kinds", "labels")
+_MAP_TOP_KEYS = ("name", "description", "group", "map", "labels")
+_MAP_LABEL_KEYS = tuple(field.name for field in fields(MapLabels))
+_COLUMN_KEYS = ("name", "href", "items")
+_ITEM_KEYS = ("name", "description", "note", "href", "icon", "tone", "calls", "mentions")
+_STRENGTHS = {"calls": Strength.STRONG, "mentions": Strength.WEAK}
 _CARD_KEYS = (
     "name",
     "description",
@@ -111,7 +124,22 @@ class FlowError(Exception):
 
 
 def read_flow(path: str | Path) -> Flow:
-    """Read a YAML flow file.
+    """Read a YAML flow file, one with `cards`.
+
+    Args:
+        path: The file, at most `MAX_FILE_BYTES` long.
+
+    Raises:
+        FlowError: The file cannot be read, does not follow the format or holds a map.
+    """
+    found = read_file(path)
+    if isinstance(found, Map):
+        _File(Path(path)).fail("map", "this file holds a map, not cards: read it with read_file")
+    return found
+
+
+def read_file(path: str | Path) -> Flow | Map:
+    """Read a YAML file that holds `cards`, a flow, or `map`, a map.
 
     Args:
         path: The file, at most `MAX_FILE_BYTES` long.
@@ -139,13 +167,17 @@ class _File:
         # Keys and paths come from outside: none may move the cursor of who reads the message.
         raise FlowError("".join(c if c.isprintable() else repr(c)[1:-1] for c in said))
 
-    def read(self) -> Flow:
+    def read(self) -> Flow | Map:
         data = self._load()
+        if "map" in data:
+            if "cards" in data:
+                self.fail("map", "a file has cards or a map, not both")
+            return self._map(data)
         self._known(data, _TOP_KEYS, "")
         self._kinds(data.get("kinds"))
         entries = data.get("cards")
         if not isinstance(entries, dict) or not entries:
-            self.fail("cards", "required: a mapping of id to card")
+            self.fail("cards", "required: a mapping of id to card, unless the file has a map")
         if len(entries) > MAX_CARDS:
             self.fail("cards", f"more than {MAX_CARDS} cards")
         cards, edges, ports = [], [], []
@@ -178,6 +210,114 @@ class _File:
             trigger=trigger,
             labels=self._labels(data.get("labels")),
         )
+
+    def _map(self, data: dict[Any, Any]) -> Map:
+        self._known(data, _MAP_TOP_KEYS, "")
+        entries = data.get("map")
+        if not isinstance(entries, dict) or not entries:
+            self.fail("map", "required: a mapping of id to column")
+        if len(entries) > MAX_COLUMNS:
+            self.fail("map", f"more than {MAX_COLUMNS} columns")
+        columns: dict[str, tuple[str, str | None]] = {}
+        raw: dict[str, tuple[str, dict[Any, Any]]] = {}
+        for key, value in entries.items():
+            ident = self._name(key, "map")
+            if not ident or ident in columns:
+                self.fail("map", f"missing or repeated column id {key!r}")
+            where = f"map.{ident}"
+            column = self._mapping(value, _COLUMN_KEYS, where)
+            columns[ident] = (
+                self._name(column.get("name"), f"{where}.name") or ident,
+                self._href(column.get("href"), f"{where}.href"),
+            )
+            self._map_items(ident, column.get("items"), raw)
+        if not raw:
+            self.fail("map", "no column has an item")
+        labels = MapLabels(**self._words(data.get("labels"), _MAP_LABEL_KEYS))
+        items: dict[str, list[MapItem]] = {ident: [] for ident in columns}
+        links: list[MapLink] = []
+        titles: dict[str, str] = {}
+        for ident, (column, item) in raw.items():
+            where = f"map.{column}.items.{ident}"
+            items[column].append(self._map_item(ident, item, where))
+            titles[ident] = items[column][-1].title
+        for ident, (column, item) in raw.items():
+            where = f"map.{column}.items.{ident}"
+            for key, strength in _STRENGTHS.items():
+                at = f"{where}.{key}"
+                links += self._map_links(ident, item.get(key), strength, titles, labels, at)
+                if len(links) > MAX_LINKS:
+                    self.fail("map", f"more than {MAX_LINKS} links")
+        self._text(data.get("group"), "group")
+        return Map(
+            columns=tuple(
+                MapColumn(ident, title, tuple(items[ident]), href)
+                for ident, (title, href) in columns.items()
+            ),
+            links=tuple(links),
+            name=self._name(data.get("name"), "name") or self.path.stem,
+            description=self._text(data.get("description"), "description") or "",
+            labels=labels,
+        )
+
+    def _map_items(
+        self, column: str, value: Any, raw: dict[str, tuple[str, dict[Any, Any]]]
+    ) -> None:
+        """Add the items of a column to `raw`, the items of all columns by key."""
+        where = f"map.{column}.items"
+        if _absent(value):
+            return
+        if not isinstance(value, dict):
+            self.fail(where, "must be a mapping of id to item")
+        if len(value) > MAX_COLUMN_ITEMS:
+            self.fail(where, f"more than {MAX_COLUMN_ITEMS} items")
+        for key, item in value.items():
+            ident = self._name(key, where)
+            if not ident:
+                self.fail(where, f"missing item id {key!r}")
+            if ident in raw:
+                other = raw[ident][0]
+                self.fail(f"{where}.{ident}", f"repeated key, already in column {other!r}")
+            raw[ident] = column, self._mapping(item, _ITEM_KEYS, f"{where}.{ident}")
+
+    def _map_item(self, ident: str, data: dict[Any, Any], where: str) -> MapItem:
+        return MapItem(
+            key=ident,
+            title=self._name(data.get("name"), f"{where}.name") or ident,
+            tooltip=self._text(data.get("description"), f"{where}.description") or "",
+            note=self._text(data.get("note"), f"{where}.note") or "",
+            href=self._href(data.get("href"), f"{where}.href"),
+            icon=self._icon(data.get("icon"), f"{where}.icon"),
+            tone=self._choice(data.get("tone"), Tone, f"{where}.tone"),
+        )
+
+    def _map_links(
+        self,
+        source: str,
+        value: Any,
+        strength: Strength,
+        titles: dict[str, str],
+        labels: MapLabels,
+        where: str,
+    ) -> tuple[MapLink, ...]:
+        found: set[str] = set()
+
+        def one(entry: Any, at: str) -> MapLink:
+            target = self._required(entry, at)
+            if target not in titles:
+                self.fail(at, f"{target!r} is not an item")
+            if target == source:
+                self.fail(at, "an item cannot link to itself")
+            if target in found:
+                self.fail(at, f"{target!r} is listed twice")
+            found.add(target)
+            # Each link says both titles in its label, as often as the words of the file do.
+            words = labels.strong if strength == Strength.STRONG else labels.weak
+            label = fill(words, source=titles[source], target=titles[target])
+            self._keep(len(fill(labels.opens, label=label)), at)
+            return MapLink(source, target, strength)
+
+        return self._list(value, where, one)
 
     def _load(self) -> dict[Any, Any]:
         try:
@@ -213,12 +353,15 @@ class _File:
             self.value_kinds[ident] = self.port_kinds[ident] = kind
 
     def _labels(self, value: Any) -> Labels:
-        entry = self._mapping(value, _LABEL_KEYS, "labels")
+        return Labels(**self._words(value, _LABEL_KEYS))
+
+    def _words(self, value: Any, keys: tuple[str, ...]) -> dict[str, str]:
+        """The `labels` of the file, of those the format allows."""
         words = {}
-        for key, word in entry.items():
+        for key, word in self._mapping(value, keys, "labels").items():
             where = f"labels.{key}"
             words[key] = self._name(word, where) or self.fail(where, "required")
-        return Labels(**words)
+        return words
 
     def _needs(self, ident: str, raw: dict[str, Any]) -> dict[str, tuple[LineStyle, bool, str]]:
         where = f"cards.{ident}.needs"

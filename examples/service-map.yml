@@ -1,0 +1,46 @@
+name: Online shop services
+description: Who calls whom between the apps, the services and the data stores of a shop.
+map:
+  apps:
+    name: Apps
+    items:
+      web-shop:
+        name: Web shop
+        description: The pages a customer buys from
+        calls: [catalogue, basket, checkout]
+      mobile-app:
+        name: Mobile app
+        calls: [catalogue, basket, checkout]
+      back-office:
+        name: Back office
+        note: for the staff only
+        calls: [catalogue, orders]
+        mentions: [payments]
+  services:
+    name: Services
+    items:
+      catalogue: { calls: [products-db, search-index] }
+      basket: { calls: [sessions], mentions: [catalogue] }
+      checkout: { calls: [payments, orders] }
+      payments:
+        calls: [ledger]
+      orders:
+        calls: [orders-db]
+        mentions: [email-sender]
+      email-sender:
+        name: E-mail sender
+  stores:
+    name: Data stores
+    items:
+      products-db:
+        name: Products database
+      search-index:
+        name: Search index
+      sessions:
+        name: Sessions cache
+      orders-db:
+        name: Orders database
+      ledger:
+        name: Payments ledger
+        tone: dashed
+        note: kept by the bank

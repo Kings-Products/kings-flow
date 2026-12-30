@@ -1,10 +1,13 @@
-"""yaml2flow: draws a flow of cards as self-contained HTML."""
+"""yaml2flow: draws a flow of cards, or a map of who relates to whom, as self-contained HTML."""
 
 from importlib.metadata import PackageNotFoundError, version
 
 from ._links import TrustedLink
-from ._reader import FlowError, read_flow
-from ._render import Rendered, page, render, script, stylesheet
+from ._map_render import render_map
+from ._markup import Rendered
+from ._reader import FlowError, read_file, read_flow
+from ._render import page, render, script, stylesheet
+from .maps import Map, MapColumn, MapItem, MapLabels, MapLink, MapOptions, MapPlace, Strength
 from .model import (
     FILE,
     PORT_VALUE,
@@ -46,6 +49,13 @@ __all__ = [
     "Kind",
     "Labels",
     "LineStyle",
+    "Map",
+    "MapColumn",
+    "MapItem",
+    "MapLabels",
+    "MapLink",
+    "MapOptions",
+    "MapPlace",
     "Options",
     "Part",
     "Port",
@@ -53,13 +63,16 @@ __all__ = [
     "Rendered",
     "StackBy",
     "Step",
+    "Strength",
     "Tag",
     "Tone",
     "TrustedLink",
     "Value",
     "page",
+    "read_file",
     "read_flow",
     "render",
+    "render_map",
     "script",
     "stylesheet",
 ]
