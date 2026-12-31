@@ -3,6 +3,7 @@
 <p align="center"><img width="310" src="https://raw.githubusercontent.com/Kings-Products/yaml2flow/main/docs/logo.svg" alt="yaml2flow"/></p>
 
 [![Version](https://img.shields.io/pypi/v/yaml2flow?label=version&color=orange)](https://pypi.org/project/yaml2flow/)
+[![CI](https://img.shields.io/github/actions/workflow/status/Kings-Products/yaml2flow/main.yml?branch=main&event=push&label=CI)](https://github.com/Kings-Products/yaml2flow/actions/workflows/main.yml?query=branch%3Amain)
 ![Python](https://img.shields.io/badge/python-3.11+-blue?logo=python)
 [![Documentation](https://img.shields.io/badge/GitHub_Pages-documentation-8250df?logo=githubpages&logoColor=white)](https://kings-products.github.io/yaml2flow/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-brightgreen)](https://github.com/Kings-Products/yaml2flow/blob/main/LICENSE)
