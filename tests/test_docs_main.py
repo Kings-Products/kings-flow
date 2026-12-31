@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import unittest
 from unittest import mock
 
@@ -39,6 +40,39 @@ class PrepareTests(TreeCase):
         )
         self.assertTrue((self.folder / "theme" / "main.html").is_file())
 
+    def test_a_version_has_its_own_address_and_the_selector(self):
+        self.write_files(
+            {
+                "wiki/_Sidebar.md": "- [[Home|Overview]]\n",
+                "wiki/Overview.md": "Text.\n",
+            }
+        )
+        url = "https://site.test/docs/1.2/"
+
+        with mock.patch.dict(os.environ, {"SITE_URL": url, "SITE_VERSION": "1.2"}):
+            prepare(self.folder / "wiki", self.folder)
+
+        config = (self.folder / "mkdocs.yml").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"^site_url: (.+)$", config, re.M), [url])
+        self.assertIn("\nextra:\n  version:\n    provider: mike\n", config)
+        self.assertIn(f"({url}llms-full.txt)", config)
+
+    def test_a_site_without_versions_has_no_selector(self):
+        self.write_files(
+            {
+                "wiki/_Sidebar.md": "- [[Home|Overview]]\n",
+                "wiki/Overview.md": "Text.\n",
+            }
+        )
+
+        with mock.patch.dict(os.environ):
+            os.environ.pop("SITE_URL", None)
+            os.environ.pop("SITE_VERSION", None)
+            prepare(self.folder / "wiki", self.folder)
+
+        config = (self.folder / "mkdocs.yml").read_text(encoding="utf-8")
+        self.assertNotIn("provider: mike", config)
+
     def test_a_page_without_text_is_refused(self):
         self.write_files(
             {"wiki/_Sidebar.md": "- [[Home|Overview]]\n", "wiki/Overview.md": "# Home\n"}
@@ -58,14 +92,16 @@ class MainTests(TreeCase):
             }
         )
         build = self.folder / "build"
+        url = "https://site.test/docs/1.2/"
+        version = {"SITE_URL": url, "SITE_VERSION": "1.2"}
 
         with (
-            mock.patch.dict(os.environ, {"DOCS_WIKI": str(self.folder / "wiki")}),
+            mock.patch.dict(os.environ, {"DOCS_WIKI": str(self.folder / "wiki"), **version}),
             mock.patch("docs.__main__._BUILD", build),
             mock.patch("docs.__main__._build_site"),
             mock.patch("docs.__main__.checks.check_command_options"),
             mock.patch("docs.__main__.checks.check_format_keys"),
-            mock.patch("docs.__main__.checks.check_site_links"),
+            mock.patch("docs.__main__.checks.check_site_links") as links,
             mock.patch("docs.__main__.checks.check_text_copies") as check,
             mock.patch("docs.__main__.checks.check_text_pointers") as pointers,
             contextlib.redirect_stdout(io.StringIO()),
@@ -75,6 +111,10 @@ class MainTests(TreeCase):
         self.assertEqual(code, 0)
         check.assert_called_once()
         pointers.assert_called_once()
+        self.assertEqual(check.call_args.args[1], url)
+        self.assertEqual(pointers.call_args.args[1], url)
+        # The files of the repository link to the address without a version.
+        self.assertEqual(links.call_args.args[1], "https://kings-products.github.io/yaml2flow/")
 
     def test_a_problem_of_the_wiki_fails_with_its_reason(self):
         errors = io.StringIO()
